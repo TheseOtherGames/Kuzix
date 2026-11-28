@@ -29,6 +29,10 @@ export interface HostState {
 	questionsCount: number;
 	/** Seats allowed by the owner's plan; null until known. */
 	maxPlayers: number | null;
+	/** This device shows the board; false = it is a remote (phone, second computer). */
+	isDisplay: boolean;
+	displayConnected: boolean;
+	remotesCount: number;
 	players: PlayerPublic[];
 	question: {
 		index: number;
@@ -88,6 +92,7 @@ export type ClientMessage =
 	| { type: 'next' }
 	| { type: 'pause'; paused: boolean }
 	| { type: 'settings'; revealMode: RevealMode; countdown: number }
+	| { type: 'display' }
 	| { type: 'stop' }
 	| { type: 'cancel-question' }
 	| { type: 'profile'; nickname: string; avatar: string }

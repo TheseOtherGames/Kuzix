@@ -95,33 +95,39 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 			return found;
 		}
 		case 'next': {
-			assert(session && !session.player && session.game.host === ws, 'Only the host can do that', 403);
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			session.game.next();
 
 			return session;
 		}
 		case 'pause': {
-			assert(session && !session.player && session.game.host === ws, 'Only the host can do that', 403);
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			session.game.setPaused(message.paused === true);
 
 			return session;
 		}
 		case 'settings': {
-			assert(session && !session.player && session.game.host === ws, 'Only the host can do that', 403);
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			assert(message.revealMode === 'question' || message.revealMode === 'end', 'Invalid reveal mode');
 			assert(Number.isInteger(message.countdown) && message.countdown >= 0 && message.countdown <= MAX_COUNTDOWN, 'Invalid countdown');
 			session.game.setSettings(message.revealMode, message.countdown);
 
 			return session;
 		}
+		case 'display': {
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
+			session.game.showHere(ws);
+
+			return session;
+		}
 		case 'stop': {
-			assert(session && !session.player && session.game.host === ws, 'Only the host can do that', 403);
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			await session.game.stop();
 
 			return null;
 		}
 		case 'cancel-question': {
-			assert(session && !session.player && session.game.host === ws, 'Only the host can do that', 403);
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			session.game.cancelQuestion();
 
 			return session;
@@ -133,7 +139,7 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 			return session;
 		}
 		case 'kick': {
-			assert(session && !session.player && session.game.host === ws, 'Only the host can do that', 403);
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			session.game.kick(Number(message.playerId));
 
 			return session;

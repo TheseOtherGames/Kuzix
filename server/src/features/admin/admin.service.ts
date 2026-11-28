@@ -131,7 +131,7 @@ export const listLiveGames = (): AdminLiveGame[] => {
 		title: game.quiz.title,
 		code: game.quiz.code,
 		phase: game.phase,
-		hostConnected: Boolean(game.host),
+		hostConnected: game.hostConnected,
 		players: game.players.size,
 		connected: [...game.players.values()].filter((player) => player.ws).length,
 	}));

@@ -13,6 +13,8 @@ import QuestionBoard from '@/views/components/host/QuestionBoard.vue';
 import FinalRanking from '@/views/components/host/FinalRanking.vue';
 import HostSettingsModal from '@/views/components/host/HostSettingsModal.vue';
 import PlayersModal from '@/views/components/host/PlayersModal.vue';
+import RemoteControl from '@/views/components/host/RemoteControl.vue';
+import RemoteModal from '@/views/components/host/RemoteModal.vue';
 import type { RevealMode } from '@/interfaces/Quiz/QuizInterface';
 import type { HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
 import { GameSocket } from '@/utils/GameSocket';
@@ -28,6 +30,7 @@ const stopOpen = ref(false);
 const cancelOpen = ref(false);
 const recodeOpen = ref(false);
 const playersOpen = ref(false);
+const remoteOpen = ref(false);
 const kickTarget = ref<PlayerPublic | null>(null);
 let pausedByPopup = false;
 
@@ -57,6 +60,8 @@ const nextLabel = computed(() => (isLastQuestion.value ? t('host.final') : t('ho
 
 const next = (): void => socket.send({ type: 'next' });
 const togglePause = (): void => socket.send({ type: 'pause', paused: !state.value?.paused });
+// This device takes the board; the one showing it until now becomes a remote.
+const showHere = (): void => socket.send({ type: 'display' });
 const sendSettings = (settings: { revealMode: RevealMode; countdown: number }): void => socket.send({ type: 'settings', ...settings });
 
 const askKick = (player: PlayerPublic): void => {
@@ -137,11 +142,32 @@ const regenerateCode = async (): Promise<void> => {
 				>
 					<AppIcon name="players" />
 				</button>
+				<button
+					v-if="state.isDisplay"
+					type="button"
+					class="round"
+					:class="{ active: state.remotesCount > 0 }"
+					:data-tip="t('remote.title')"
+					:aria-label="t('remote.title')"
+					@click="remoteOpen = true"
+				>
+					<AppIcon name="signal" />
+				</button>
 				<button type="button" class="round stop" :data-tip="t('host.stop')" :aria-label="t('host.stop')" @click="stopOpen = true"><AppIcon name="stop" /></button>
 			</template>
 		</GameBar>
 
 		<p v-if="!state" class="center muted">{{ t('common.connecting') }}</p>
+
+		<RemoteControl
+			v-else-if="!state.isDisplay"
+			:state="state"
+			:next-label="nextLabel"
+			@next="next"
+			@pause="togglePause"
+			@cancel="cancelOpen = true"
+			@show-here="showHere"
+		/>
 
 		<MessageScreen v-else-if="state.paused" icon="pause" :title="t('host.pausedTitle')" :text="t('host.pausedText')" badge projected>
 			<BaseButton size="lg" variant="success" @click="togglePause"><AppIcon name="play" /> {{ t('host.resumeBtn') }}</BaseButton>
@@ -191,6 +217,7 @@ const regenerateCode = async (): Promise<void> => {
 			@close="settingsOpen = false"
 			@change="sendSettings"
 		/>
+		<RemoteModal :open="remoteOpen" :remotes-count="state?.remotesCount ?? 0" @close="remoteOpen = false" />
 		<PlayersModal :open="playersOpen" :players="state?.players ?? []" @close="playersOpen = false" @kick="askKick" />
 
 		<ConfirmModal :open="Boolean(kickTarget)" :title="t('host.kickTitle', { name: kickTarget?.nickname ?? '' })" :confirm-label="t('host.kickConfirm')" @close="kickTarget = null" @confirm="kick">

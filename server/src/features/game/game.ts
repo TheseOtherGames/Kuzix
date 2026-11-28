@@ -27,7 +27,9 @@ export const send = (ws: WebSocket | null, message: ServerMessage): void => {
 };
 
 export class Game {
-	host: WebSocket | null = null;
+	// The host's devices (same owner account): one display shows the board, the others are remotes.
+	display: WebSocket | null = null;
+	remotes = new Set<WebSocket>();
 	players = new Map<number, GamePlayer>();
 	phase: GamePhase = 'lobby';
 	paused = false;
@@ -56,11 +58,34 @@ export class Game {
 		return this.quiz.questions[this.index];
 	}
 
+	// The first device shows the board; later ones are remotes until they take the display with showHere.
 	attachHost(ws: WebSocket): void {
-		if (this.host && this.host !== ws) {
-			this.host.close();
+		if (!this.display || this.display === ws) {
+			this.display = ws;
+		} else {
+			this.remotes.add(ws);
 		}
-		this.host = ws;
+		this.broadcast();
+	}
+
+	isHost(ws: WebSocket): boolean {
+		return this.display === ws || this.remotes.has(ws);
+	}
+
+	get hostConnected(): boolean {
+		return Boolean(this.display || this.remotes.size);
+	}
+
+	// Swaps roles: this device becomes the display, the previous display becomes a remote.
+	showHere(ws: WebSocket): void {
+		if (!this.isHost(ws) || this.display === ws) {
+			return;
+		}
+		if (this.display) {
+			this.remotes.add(this.display);
+		}
+		this.remotes.delete(ws);
+		this.display = ws;
 		this.broadcast();
 	}
 
@@ -102,8 +127,11 @@ export class Game {
 	}
 
 	disconnect(ws: WebSocket): void {
-		if (this.host === ws) {
-			this.host = null;
+		if (this.isHost(ws)) {
+			this.remotes.delete(ws);
+			if (this.display === ws) {
+				this.display = null;
+			}
 			this.broadcast();
 
 			return;
@@ -304,7 +332,7 @@ export class Game {
 
 	abort(): void {
 		this.clearTimer();
-		send(this.host, { type: 'closed' });
+		this.hostSockets().forEach((ws) => send(ws, { type: 'closed' }));
 		this.players.forEach((player) => send(player.ws, { type: 'closed' }));
 	}
 
@@ -385,7 +413,11 @@ export class Game {
 		return this.phase === 'question' || this.phase === 'reveal';
 	}
 
-	private hostState(): HostState {
+	private hostSockets(): WebSocket[] {
+		return this.display ? [this.display, ...this.remotes] : [...this.remotes];
+	}
+
+	private hostState(ws: WebSocket): HostState {
 		const ranks = this.ranks();
 		const question = this.inQuestion() ? this.question : null;
 
@@ -399,6 +431,9 @@ export class Game {
 			countdown: this.countdownState(),
 			questionsCount: this.quiz.questions.length,
 			maxPlayers: this.maxPlayers,
+			isDisplay: this.display === ws,
+			displayConnected: Boolean(this.display),
+			remotesCount: this.remotes.size,
 			players: [...this.players.values()]
 				.map((player) => ({
 					id: player.id,
@@ -441,7 +476,7 @@ export class Game {
 			questionsCount: this.quiz.questions.length,
 			countdown: this.countdownState(),
 			playersCount: this.players.size,
-			hostConnected: Boolean(this.host),
+			hostConnected: this.hostConnected,
 			playerToken: player.token,
 			me: {
 				nickname: player.nickname,
@@ -477,7 +512,7 @@ export class Game {
 	}
 
 	private sendHost(): void {
-		send(this.host, { type: 'host-state', state: this.hostState() });
+		this.hostSockets().forEach((ws) => send(ws, { type: 'host-state', state: this.hostState(ws) }));
 	}
 
 	private sendPlayer(player: GamePlayer): void {
