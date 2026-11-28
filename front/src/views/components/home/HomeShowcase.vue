@@ -9,6 +9,8 @@ const SHOTS = [
 	'player',
 	'lobby',
 	'results',
+	'display',
+	'remote',
 ];
 
 // Clicked screenshot shown fullscreen; any click or Escape closes it.
@@ -51,7 +53,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 </template>
 
 <style scoped>
-/* Desktop: host (3/4) + phone (1/4), then lobby and results side by side. Phone: one column. */
+/* Desktop: host (3/4) + phone (1/4), lobby and results side by side, then board + phone remote (3/4 + 1/4). Phone: one column. */
 .shots {
 	display: grid;
 	grid-template-columns: repeat(4, 1fr);
@@ -64,11 +66,13 @@ figure {
 	margin: 0;
 }
 
-.host {
+.host,
+.display {
 	grid-column: span 3;
 }
 
-.player {
+.player,
+.remote {
 	grid-column: span 1;
 }
 
@@ -109,7 +113,8 @@ img {
 	box-shadow: 0 0.3rem 0 color-mix(in srgb, var(--border) 55%, black);
 }
 
-.player img {
+.player img,
+.remote img {
 	max-width: 16rem;
 	margin-inline: auto;
 	border-radius: 1.5rem;
@@ -139,7 +144,8 @@ figcaption {
 	max-height: calc(100dvh - 2rem);
 }
 
-.lightbox.player img {
+.lightbox.player img,
+.lightbox.remote img {
 	max-width: 100%;
 	border-radius: 1.5rem;
 }
@@ -157,7 +163,9 @@ figcaption {
 @media (max-width: 760px) {
 	figure,
 	.host,
-	.player {
+	.player,
+	.display,
+	.remote {
 		grid-column: 1 / -1;
 	}
 }

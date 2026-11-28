@@ -3,6 +3,7 @@
 ## 0.8.1 - 2026-11-28
 - [feat] Drive a game from your phone as a remote
 - [feat] Switch which device shows the game board
+- [feat] Landing page shows the phone remote
 
 ## 0.8.0 - 2026-11-26
 - [feat] Waiting room shows seats left and game settings

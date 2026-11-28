@@ -3,6 +3,7 @@
 ## 0.8.1 - 2026-11-28
 - [feat] Pilote une partie depuis ton téléphone
 - [feat] Choisis quel appareil affiche la partie
+- [feat] La page d'accueil présente la télécommande
 
 ## 0.8.0 - 2026-11-26
 - [feat] La salle d'attente affiche les places et réglages

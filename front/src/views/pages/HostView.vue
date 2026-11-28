@@ -151,7 +151,7 @@ const regenerateCode = async (): Promise<void> => {
 					:aria-label="t('remote.title')"
 					@click="remoteOpen = true"
 				>
-					<AppIcon name="signal" />
+					<AppIcon name="phone" />
 				</button>
 				<button type="button" class="round stop" :data-tip="t('host.stop')" :aria-label="t('host.stop')" @click="stopOpen = true"><AppIcon name="stop" /></button>
 			</template>

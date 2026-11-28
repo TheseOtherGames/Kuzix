@@ -27,6 +27,7 @@ const FEATURES = [
 	{ id: 'stats', icon: 'chart', tint: 'var(--color-1)' },
 	{ id: 'avatar', icon: 'palette', tint: 'var(--color-3)' },
 	{ id: 'rules', icon: 'gear', tint: 'var(--color-6)' },
+	{ id: 'remote', icon: 'phone', tint: 'var(--color-5)' },
 	{ id: 'anywhere', icon: 'monitor', tint: 'var(--color-4)' },
 ];
 const USES = [{ id: 'class', icon: 'pencil', tint: 'var(--color-2)' }, { id: 'team', icon: 'players', tint: 'var(--color-4)' }, { id: 'party', icon: 'party', tint: 'var(--color-1)' }];

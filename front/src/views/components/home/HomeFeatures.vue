@@ -23,7 +23,8 @@ defineProps<{ prefix: 'feature' | 'use'; items: { id: string; icon: string; tint
 <style scoped>
 .grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+	/* 18rem: 3 columns on desktop, so 9 features and 3 uses both fill their rows. */
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 	gap: 1rem;
 	margin: 0;
 	padding: 0;
@@ -40,9 +41,5 @@ li {
 
 li:hover {
 	transform: translateY(-0.2rem);
-}
-
-.use {
-	grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
 }
 </style>
