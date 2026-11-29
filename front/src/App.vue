@@ -6,6 +6,7 @@ import { ref, watchEffect } from 'vue';
 import { useRoute } from 'vue-router';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import ChangelogModal from '@/views/components/layout/ChangelogModal.vue';
+import SeasonLayer from '@/views/components/layout/SeasonLayer.vue';
 import { CURRENT_VERSION } from '@/utils/Changelog';
 
 const route = useRoute();
@@ -45,10 +46,12 @@ const openChangelog = (): void => {
 </script>
 
 <template>
+	<SeasonLayer />
 	<AppHeader v-if="!$route.meta.immersive" />
 	<main class="main" :class="{ immersive: $route.meta.immersive, wide: $route.meta.wide }">
 		<RouterView />
 	</main>
+	<SeasonLayer ground />
 	<footer v-if="!$route.meta.immersive" class="footer">
 		<p class="credit">
 			<AppIcon name="logo" class="mark" />
@@ -84,6 +87,8 @@ const openChangelog = (): void => {
 
 <style scoped>
 .main {
+	/* Grows to push the season ground strip and the footer to the bottom of short pages. */
+	flex: 1 0 auto;
 	width: min(100%, 72rem);
 	margin: 0 auto;
 	padding: clamp(1rem, 3vw, 2rem);
@@ -91,7 +96,7 @@ const openChangelog = (): void => {
 
 .footer {
 	width: min(100%, 72rem);
-	margin: auto auto 0;
+	margin: 0 auto;
 	padding: 1.5rem clamp(1rem, 3vw, 2rem);
 	border-top: 1px solid var(--border);
 	color: var(--text-muted);

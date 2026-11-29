@@ -10,6 +10,7 @@ import AppearanceCard from '@/views/components/profile/AppearanceCard.vue';
 import ProfileStats from '@/views/components/profile/ProfileStats.vue';
 import GameHistory from '@/views/components/profile/GameHistory.vue';
 import SettingsCard from '@/views/components/profile/SettingsCard.vue';
+import DecorCard from '@/views/components/profile/DecorCard.vue';
 import AccountCard from '@/views/components/profile/AccountCard.vue';
 import RoleCard from '@/views/components/profile/RoleCard.vue';
 import type { PlayerAnswerDetail } from '@/interfaces/Quiz/QuizInterface';
@@ -175,6 +176,7 @@ const showGame = async (entry: PlayHistoryEntry): Promise<void> => {
 
 		<section v-else id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" class="settings-panel">
 			<SettingsCard class="narrow" />
+			<DecorCard class="narrow" />
 			<AccountCard class="narrow" :exporting="exporting" @export="exportData" @delete="confirmingDelete = true" />
 			<RoleCard class="narrow" />
 		</section>

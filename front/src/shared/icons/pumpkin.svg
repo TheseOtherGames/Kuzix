@@ -1,0 +1,19 @@
+<!-- Copyright (c) 2026 TheseOtherGames. All rights reserved. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+	<g fill="#2a2238" stroke="#2a2238" stroke-width="6" stroke-linejoin="round">
+	<path d="M47 34L45 18Q52 14 56 20L53 34Z"/>
+	<ellipse cx="34" cy="60" rx="20" ry="26"/>
+	<ellipse cx="66" cy="60" rx="20" ry="26"/>
+	<ellipse cx="50" cy="60" rx="20" ry="28"/>
+	</g>
+	<path d="M47 34L45 18Q52 14 56 20L53 34Z" fill="#1fc96f"/>
+	<g fill="#ff7a2f">
+	<ellipse cx="34" cy="60" rx="20" ry="26"/>
+	<ellipse cx="66" cy="60" rx="20" ry="26"/>
+	<ellipse cx="50" cy="60" rx="20" ry="28"/>
+	</g>
+	<path d="M38 36Q34 60 38 84M62 36Q66 60 62 84" fill="none" stroke="#2a2238" stroke-width="3" stroke-linecap="round" opacity=".5"/>
+	<path d="M33 54L41 46L45 56Z M67 54L59 46L55 56Z" fill="#ffd23f" stroke="#2a2238" stroke-width="3" stroke-linejoin="round"/>
+	<path d="M32 66L38 72L44 66L50 72L56 66L62 72L68 66Q62 80 50 80Q38 80 32 66Z" fill="#ffd23f" stroke="#2a2238" stroke-width="3" stroke-linejoin="round"/>
+	<path d="M22 50a18 24 0 0 1 6-12" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+</svg>

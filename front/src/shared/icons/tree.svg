@@ -1,0 +1,22 @@
+<!-- Copyright (c) 2026 TheseOtherGames. All rights reserved. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+	<g fill="#2a2238" stroke="#2a2238" stroke-width="6" stroke-linejoin="round">
+	<rect x="43" y="76" width="14" height="14" rx="2"/>
+	<path d="M50 18L74 44H26Z"/>
+	<path d="M50 32L80 64H20Z"/>
+	<path d="M50 48L86 80H14Z"/>
+	<path d="M50 6L53.5 13.2L61.4 14.3L55.7 19.8L57.1 27.7L50 24L42.9 27.7L44.3 19.8L38.6 14.3L46.5 13.2Z"/>
+	</g>
+	<rect x="43" y="76" width="14" height="14" rx="2" fill="#a0603a"/>
+	<g fill="#1fc96f">
+	<path d="M50 18L74 44H26Z"/>
+	<path d="M50 32L80 64H20Z"/>
+	<path d="M50 48L86 80H14Z"/>
+	</g>
+	<path d="M50 6L53.5 13.2L61.4 14.3L55.7 19.8L57.1 27.7L50 24L42.9 27.7L44.3 19.8L38.6 14.3L46.5 13.2Z" fill="#ffd23f"/>
+	<circle cx="56" cy="40" r="4" fill="#ffd23f"/>
+	<circle cx="40" cy="57" r="4" fill="#ff3d71"/>
+	<circle cx="62" cy="70" r="4" fill="#3d8bff"/>
+	<circle cx="33" cy="74" r="4" fill="#ffd23f"/>
+	<path d="M42 30L36 37" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+</svg>

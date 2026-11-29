@@ -290,6 +290,23 @@ textarea,
 	}
 }
 
+/* Profile → Settings switches (utils/Decor.ts). "Animations" off behaves like reduced motion, and also stops loops instead of letting them flicker. */
+:root[data-still-background] body::before {
+	animation: none;
+}
+
+:root[data-no-motion] body::before {
+	animation: none;
+}
+
+:root[data-no-motion] *,
+:root[data-no-motion] *::before,
+:root[data-no-motion] *::after {
+	animation-duration: 0.01ms !important;
+	animation-iteration-count: 1 !important;
+	transition-duration: 0.01ms !important;
+}
+
 /* Navbar tooltip: put data-tip="…" on an element. Only on hover-capable devices, so taps on phones don't leave it stuck. */
 @media (hover: hover) {
 	[data-tip] {

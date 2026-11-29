@@ -3,6 +3,7 @@ import App from '@/App.vue';
 import { router } from '@/Router';
 import { loadUser } from '@/utils/Auth';
 import '@/utils/Theme';
+import '@/utils/Decor';
 import '@/utils/ButtonTitles';
 import '@/assets/styles/main.css';
 

@@ -103,6 +103,7 @@ const groups = computed(() => [
 	content: '✓';
 	display: grid;
 	place-items: center;
+	flex-shrink: 0;
 	width: 1.3rem;
 	height: 1.3rem;
 	margin-left: auto;
@@ -114,6 +115,7 @@ const groups = computed(() => [
 }
 
 .choice .icon {
+	flex-shrink: 0;
 	font-size: 1.5rem;
 	line-height: 1;
 }

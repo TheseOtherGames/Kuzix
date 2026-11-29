@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.2 - 2026-11-29
+- [feat] Seasonal decorations: Christmas, Valentine's, April fools, beach, school, Halloween
+- [feat] Settings to turn off decorations and animations
+
 ## 0.8.1 - 2026-11-28
 - [feat] Drive a game from your phone as a remote
 - [feat] Switch which device shows the game board

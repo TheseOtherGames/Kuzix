@@ -1,0 +1,12 @@
+<!-- Copyright (c) 2026 TheseOtherGames. All rights reserved. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+	<g fill="#2a2238" stroke="#2a2238" stroke-width="6" stroke-linejoin="round">
+	<circle cx="50" cy="50" r="38"/>
+	</g>
+	<circle cx="50" cy="50" r="38" fill="#fff"/>
+	<path d="M50 50L50 12A38 38 0 0 1 82.9 31Z" fill="#ff3d71"/>
+	<path d="M50 50L82.9 69A38 38 0 0 1 50 88Z" fill="#3d8bff"/>
+	<path d="M50 50L17.1 69A38 38 0 0 1 17.1 31Z" fill="#ffb800"/>
+	<circle cx="50" cy="50" r="7" fill="#fff" stroke="#2a2238" stroke-width="4"/>
+	<path d="M26 38a26 26 0 0 1 8-10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+</svg>

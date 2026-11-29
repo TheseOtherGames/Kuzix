@@ -1,5 +1,9 @@
 # Journal des modifications
 
+## 0.8.2 - 2026-11-29
+- [feat] Décor de saison : Noël, Saint-Valentin, poisson d'avril, plage, rentrée, Halloween
+- [feat] Réglages pour couper décorations et animations
+
 ## 0.8.1 - 2026-11-28
 - [feat] Pilote une partie depuis ton téléphone
 - [feat] Choisis quel appareil affiche la partie
