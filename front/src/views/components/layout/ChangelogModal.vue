@@ -2,7 +2,7 @@
 import { locale, t } from '@/i18n';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseModal from '@/views/components/utils/modal/BaseModal.vue';
-import { ISSUE_URL, RELEASES } from '@/utils/Changelog';
+import { ISSUE_URL, RELEASES, USER_URL } from '@/utils/Changelog';
 
 defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: [] }>();
@@ -32,7 +32,8 @@ const COLORS = [
 					<ul class="changes">
 						<li v-for="change in section.changes" :key="change.text">
 							{{ change.text }}
-							<a v-if="change.issue" class="issue" :href="`${ISSUE_URL}${change.issue}`" target="_blank" rel="noopener noreferrer" :title="t('changelog.issue', { n: change.issue })">#{{ change.issue }}</a>
+							<a v-if="change.issue" class="issue" :href="`${ISSUE_URL}${change.issue}`" target="_blank" rel="noopener noreferrer" :title="t('changelog.issue', { n: change.issue })"><AppIcon name="link" />#{{ change.issue }}</a>
+							<a v-for="user in change.users" :key="user" class="issue user" :href="`${USER_URL}${user}`" target="_blank" rel="noopener noreferrer" :title="t('changelog.user', { user })"><AppIcon name="heart" />@{{ user }}</a>
 						</li>
 					</ul>
 				</section>
@@ -171,22 +172,40 @@ const COLORS = [
 }
 
 .issue {
-	margin-left: 0.35rem;
-	padding: 0 0.4rem;
-	border-radius: 0.4rem;
-	background: color-mix(in srgb, var(--badge) 18%, var(--surface));
+	display: inline-flex;
+	align-items: center;
+	gap: 0.25rem;
+	margin-left: 0.4rem;
+	padding: 0.05rem 0.5rem;
+	border: 1.5px solid var(--badge);
+	border-radius: 999px;
+	background: color-mix(in srgb, var(--badge) 30%, var(--surface));
+	box-shadow: 0 0.15rem 0 color-mix(in srgb, var(--badge) 60%, black);
 	color: var(--text);
 	font-family: var(--font-mono);
 	font-size: 0.8rem;
 	font-weight: 700;
 	text-decoration: none;
 	white-space: nowrap;
+	vertical-align: 0.05em;
+	transition: transform 0.1s, box-shadow 0.1s;
+}
+
+.user {
+	font-family: inherit;
 }
 
 .issue:hover,
 .issue:focus-visible {
 	background: var(--badge);
 	color: var(--on-accent);
+	transform: translateY(-0.1rem);
+	box-shadow: 0 0.25rem 0 color-mix(in srgb, var(--badge) 60%, black);
+}
+
+.issue:active {
+	transform: translateY(0.1rem);
+	box-shadow: none;
 }
 
 @keyframes pop {

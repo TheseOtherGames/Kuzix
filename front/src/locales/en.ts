@@ -276,6 +276,7 @@ export const en = {
 	'changelog.type.perf': 'Speed',
 	'changelog.type.style': 'Design',
 	'changelog.issue': 'Open issue #{n}',
+	'changelog.user': 'Thanks {user}! Open their GitHub profile',
 	'changelog.type.refactor': 'Under the hood',
 
 	'theme.system': 'System',

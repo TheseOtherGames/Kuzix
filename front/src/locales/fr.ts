@@ -278,6 +278,7 @@ export const fr: Record<MessageKey, string> = {
 	'changelog.type.perf': 'Rapidité',
 	'changelog.type.style': 'Design',
 	'changelog.issue': 'Ouvrir le ticket #{n}',
+	'changelog.user': 'Merci {user} ! Voir son profil GitHub',
 	'changelog.type.refactor': 'Coulisses',
 
 	'theme.system': 'Système',
