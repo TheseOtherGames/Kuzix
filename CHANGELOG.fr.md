@@ -1,9 +1,12 @@
 # Journal des modifications
 
-## 0.8.2 - 2026-11-29
+## 0.8.2 - 2026-11-30
 - [feat] Décor de saison : Noël, Saint-Valentin, poisson d'avril, plage, rentrée, Halloween
 - [feat] Réglages pour couper décorations et animations
+- [feat] Mode à voix haute : sans téléphone, chacun son tour (#1)
 - [fix] Un seul compte par e-mail, majuscules ou non
+- [fix] Ouvrir la fenêtre télécommande met la partie en pause
+- [refactor] Moteur de jeu prêt pour d'autres modes
 
 ## 0.8.1 - 2026-11-28
 - [feat] Pilote une partie depuis ton téléphone

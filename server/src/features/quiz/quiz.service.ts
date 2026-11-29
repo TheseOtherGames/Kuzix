@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type pg from 'pg';
 import { pool, withTransaction } from '../../core/db/pool';
-import type { Answer, PublicProfile, PublicQuiz, QuizPreview, Question, Quiz, QuizInput, QuizSummary, Run, RunAnswer } from './quiz.types';
+import type { Answer, GameMode, PublicProfile, PublicQuiz, QuizPreview, Question, Quiz, QuizInput, QuizSummary, Run, RunAnswer } from './quiz.types';
 import { assert, HttpError, isUniqueViolation } from '../../core/httpError';
 import { MAX_TITLE_LENGTH, uniqueTitle } from './title';
 import { findUserById } from '../user/user.service';
@@ -141,7 +141,7 @@ export const updateQuiz = async (quiz: Quiz, input: QuizInput, syncedAt: string 
 	const quizId = quiz.id;
 	const title = await freeTitle(quiz.ownerId, input.title, quizId);
 	// Check-then-update, an open racing the save is not blocked; lock the quiz row if that ever matters.
-	assert(!(await getOpenRunId(quizId)), 'Close this quiz before editing it', 409);
+	assert(!(await getOpenRun(quizId)), 'Close this quiz before editing it', 409);
 	await withTransaction(async (client) => {
 		await client.query(
 			'UPDATE quizzes SET title = $2, reveal_mode = $3, countdown = $4, updated_at = now(), synced_at = coalesce($5, synced_at) WHERE id = $1',
@@ -378,12 +378,12 @@ export const duplicateQuiz = async (quiz: Quiz): Promise<string> => {
 	return createQuiz(quiz.ownerId, toInput(quiz), rows[0].id ? { id: rows[0].id, syncedAt: rows[0].syncedAt } : null);
 };
 
-// Opening is what gives the quiz its join code.
-export const openRun = async (quizId: number): Promise<void> => {
+// Opening a phones game is what gives the quiz its join code; aloud games have none (nobody joins).
+export const openRun = async (quizId: number, mode: GameMode): Promise<void> => {
 	const { rowCount } = await pool.query(`SELECT 1 FROM quizzes WHERE id = $1 AND moderation = 'banned'`, [quizId]);
 	assert(!rowCount, 'This quiz was banned by a moderator', 403);
 	try {
-		await pool.query('INSERT INTO runs (quiz_id) VALUES ($1)', [quizId]);
+		await pool.query('INSERT INTO runs (quiz_id, mode) VALUES ($1, $2)', [quizId, mode]);
 	} catch (error) {
 		if (isUniqueViolation(error)) {
 			throw new HttpError(409, 'This quiz is already open');
@@ -391,14 +391,16 @@ export const openRun = async (quizId: number): Promise<void> => {
 
 		throw error;
 	}
-	// Not in the insert's transaction (a unique violation would abort it); a crash between leaves an open quiz without code, closing it again fixes it.
-	await assignNewCode(quizId);
+	if (mode === 'phones') {
+		// Not in the insert's transaction (a unique violation would abort it); a crash between leaves an open quiz without code, closing it again fixes it.
+		await assignNewCode(quizId);
+	}
 };
 
-export const getOpenRunId = async (quizId: number): Promise<number | null> => {
-	const { rows } = await pool.query<{ id: number }>('SELECT id FROM runs WHERE quiz_id = $1 AND ended_at IS NULL', [quizId]);
+export const getOpenRun = async (quizId: number): Promise<{ id: number; mode: GameMode } | null> => {
+	const { rows } = await pool.query<{ id: number; mode: GameMode }>('SELECT id, mode FROM runs WHERE quiz_id = $1 AND ended_at IS NULL', [quizId]);
 
-	return rows[0]?.id ?? null;
+	return rows[0] ?? null;
 };
 
 // Gives the quiz a fresh code; the old code and its share links stop working.
@@ -459,7 +461,7 @@ export const clearStats = async (quizId: number, runId?: number): Promise<void> 
 
 export const listRuns = async (quizId: number): Promise<Run[]> => {
 	const runs = await pool.query<Omit<Run, 'players'>>(
-		'SELECT id, started_at AS "startedAt", ended_at AS "endedAt" FROM runs WHERE quiz_id = $1 AND cleared_at IS NULL ORDER BY started_at DESC',
+		'SELECT id, mode, started_at AS "startedAt", ended_at AS "endedAt" FROM runs WHERE quiz_id = $1 AND cleared_at IS NULL ORDER BY started_at DESC',
 		[quizId],
 	);
 	const players = await pool.query<Omit<Run['players'][number], 'answers'> & { runId: number }>(
@@ -474,7 +476,7 @@ export const listRuns = async (quizId: number): Promise<Run[]> => {
 		`SELECT pa.player_id AS "playerId", qu.position AS question, a.position AS answer, pa.time_ms AS "timeMs", pa.points
 		FROM player_answers pa
 		JOIN questions qu ON qu.id = pa.question_id
-		JOIN answers a ON a.id = pa.answer_id
+		LEFT JOIN answers a ON a.id = pa.answer_id
 		WHERE qu.quiz_id = $1`,
 		[quizId],
 	);

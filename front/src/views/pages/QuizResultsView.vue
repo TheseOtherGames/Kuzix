@@ -13,7 +13,7 @@ import PlayersTable from '@/views/components/results/PlayersTable.vue';
 import QuestionStats from '@/views/components/results/QuestionStats.vue';
 import ConfirmModal from '@/views/components/utils/modal/ConfirmModal.vue';
 import Notice from '@/views/components/utils/text/Notice.vue';
-import type { PlayerAnswerDetail, Quiz, Run, RunPlayer } from '@/interfaces/Quiz/QuizInterface';
+import type { PlayerAnswerDetail, Quiz, Run, RunAnswer, RunPlayer } from '@/interfaces/Quiz/QuizInterface';
 import type { AnswerMark, PlayerRow, QuestionStat, SessionSummary, StatTile } from '@/interfaces/Results/ResultsInterface';
 import type { MessageKey } from '@/locales/en';
 import { api } from '@/utils/API';
@@ -45,23 +45,29 @@ const runOf = new Map<number, Run>();
 const percent = (part: number, total: number): string => (total ? `${Math.round((part / total) * 100)}%` : '–');
 const seconds = (totalMs: number, count: number): string => (count ? t('report.seconds', { n: (totalMs / count / 1000).toFixed(1) }) : '–');
 
-const isCorrect = (questionIndex: number, answerIndex: number): boolean => Boolean(questions.value[questionIndex]?.answers[answerIndex]?.isCorrect);
+const isCorrect = (questionIndex: number, answerIndex: number | null): boolean => answerIndex !== null && Boolean(questions.value[questionIndex]?.answers[answerIndex]?.isCorrect);
+
+// Phones players get every question. Aloud players only get their turns, each saved as a row (answer null = no answer).
+const isAloud = (player: RunPlayer): boolean => runOf.get(player.id)?.mode === 'aloud';
+const isAsked = (player: RunPlayer, questionIndex: number): boolean => !isAloud(player) || player.answers.some((entry) => entry.question === questionIndex);
+const askedCount = (player: RunPlayer): number => (isAloud(player) ? player.answers.length : questions.value.length);
+const givenOf = (player: RunPlayer): RunAnswer[] => player.answers.filter((entry) => entry.answer !== null);
+const timeOf = (player: RunPlayer): number => givenOf(player).reduce((sum, entry) => sum + entry.timeMs, 0);
 
 // Every player of the scope with their own totals, best score first.
 const players = computed((): PlayerRow[] => scopedRuns.value
 	.flatMap((run) => run.players)
 	.map((player) => {
 		const correct = player.answers.filter((entry) => isCorrect(entry.question, entry.answer)).length;
-		const timeMs = player.answers.reduce((sum, entry) => sum + entry.timeMs, 0);
 		const byQuestion = questions.value.map((_, index) => player.answers.find((entry) => entry.question === index));
 
 		return {
 			player,
 			run: runOf.get(player.id)!,
 			correct,
-			accuracy: percent(correct, questions.value.length),
-			avgTime: seconds(timeMs, player.answers.length),
-			strip: byQuestion.map((entry, index): AnswerMark => (!entry ? 'none' : isCorrect(index, entry.answer) ? 'good' : 'bad')),
+			accuracy: percent(correct, askedCount(player)),
+			avgTime: seconds(timeOf(player), givenOf(player).length),
+			strip: byQuestion.map((entry, index): AnswerMark => (!entry || entry.answer === null ? 'none' : isCorrect(index, entry.answer) ? 'good' : 'bad')),
 		};
 	})
 	.sort((a, b) => b.player.score - a.player.score)
@@ -72,10 +78,10 @@ const ratio = (part: number, total: number): number | null => (total ? part / to
 
 const overview = computed(() => {
 	const list = players.value;
-	const given = list.reduce((sum, row) => sum + row.player.answers.length, 0);
-	const slots = list.length * questions.value.length;
+	const given = list.reduce((sum, row) => sum + givenOf(row.player).length, 0);
+	const slots = list.reduce((sum, row) => sum + askedCount(row.player), 0);
 	const correct = list.reduce((sum, row) => sum + row.correct, 0);
-	const timeMs = list.reduce((sum, row) => sum + row.player.answers.reduce((total, entry) => total + entry.timeMs, 0), 0);
+	const timeMs = list.reduce((sum, row) => sum + timeOf(row.player), 0);
 	const avgScore = list.length ? Math.round(list.reduce((sum, row) => sum + row.player.score, 0) / list.length) : 0;
 	const best = list[0]?.player.score;
 	const outOf = `/ ${maxPoints.value}`;
@@ -109,13 +115,12 @@ const overview = computed(() => {
 
 // Per question: how many picked each answer, accuracy, time, skips.
 const questionStats = computed((): QuestionStat[] => {
-	const list = players.value;
-
 	return questions.value.map((question, index) => {
-		const given = list.flatMap((row) => row.player.answers.filter((entry) => entry.question === index));
+		const list = players.value.filter((row) => isAsked(row.player, index));
+		const given = list.flatMap((row) => givenOf(row.player).filter((entry) => entry.question === index));
 		const counts = question.answers.map((_, answerIndex) => given.filter((entry) => entry.answer === answerIndex).length);
 		const correctIndexes = question.answers.flatMap((answer, answerIndex) => (answer.isCorrect ? [answerIndex] : []));
-		const correct = given.filter((entry) => correctIndexes.includes(entry.answer)).length;
+		const correct = given.filter((entry) => isCorrect(index, entry.answer)).length;
 
 		return {
 			question,
@@ -187,7 +192,7 @@ const exportStats = (only?: Run): void => {
 		player.nickname,
 		player.score,
 		player.answers.filter((entry) => isCorrect(entry.question, entry.answer)).length,
-		player.answers.length ? (player.answers.reduce((sum, entry) => sum + entry.timeMs, 0) / player.answers.length / 1000).toFixed(1) : '',
+		givenOf(player).length ? (timeOf(player) / givenOf(player).length / 1000).toFixed(1) : '',
 	]));
 	const suffix = only ? sessionSuffix(only) : '';
 	download(`stats${suffix}`, [header, ...rows]);
@@ -210,7 +215,7 @@ const exportAnswers = (run: Run): void => {
 		...questions.value.map((question, index) => {
 			const entry = player.answers.find((answer) => answer.question === index);
 
-			return entry ? question.answers[entry.answer]?.text ?? '' : t('common.noAnswer');
+			return entry && entry.answer !== null ? question.answers[entry.answer]?.text ?? '' : t('common.noAnswer');
 		}),
 	]);
 	download(`answers${sessionSuffix(run)}`, [header, ...rows]);

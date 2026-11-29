@@ -9,9 +9,10 @@ import ConfirmModal from '@/views/components/utils/modal/ConfirmModal.vue';
 import Notice from '@/views/components/utils/text/Notice.vue';
 import QuizCard from '@/views/components/dashboard/QuizCard.vue';
 import ShareModal from '@/views/components/dashboard/ShareModal.vue';
+import OpenModeModal from '@/views/components/dashboard/OpenModeModal.vue';
 import QuizPreviewList from '@/views/components/library/QuizPreviewList.vue';
 import ImportModal from '@/views/components/dashboard/ImportModal.vue';
-import type { Quiz, QuizDraft, QuizSummary } from '@/interfaces/Quiz/QuizInterface';
+import type { GameMode, Quiz, QuizDraft, QuizSummary } from '@/interfaces/Quiz/QuizInterface';
 import { api } from '@/utils/API';
 import { ANSWER_COLORS } from '@/utils/Answers';
 import { downloadFile, slugify } from '@/utils/Download';
@@ -23,6 +24,7 @@ const router = useRouter();
 const quizzes = ref<QuizSummary[]>([]);
 const loading = ref(true);
 const sharing = ref<QuizSummary | null>(null);
+const opening = ref<QuizSummary | null>(null);
 const closing = ref<QuizSummary | null>(null);
 const deleting = ref<QuizSummary | null>(null);
 const recoding = ref<QuizSummary | null>(null);
@@ -56,10 +58,12 @@ const run = async (action: () => Promise<void>, success?: string): Promise<void>
 	}
 };
 
-const openQuiz = (quiz: QuizSummary): Promise<void> => run(async () => {
-	await api(`/quizzes/${quiz.uid}/open`, 'POST');
+const openQuiz = (mode: GameMode): Promise<void> => run(async () => {
+	const quiz = opening.value!;
+	opening.value = null;
+	await api(`/quizzes/${quiz.uid}/open`, 'POST', { mode });
 	router.push(`/host/${quiz.uid}`);
-}, t('dash.opened'));
+}, t(mode === 'aloud' ? 'dash.openedAloud' : 'dash.opened'));
 
 const closeQuiz = (): Promise<void> => run(async () => {
 	await api(`/quizzes/${closing.value!.uid}/close`, 'POST');
@@ -156,7 +160,7 @@ const importQuiz = (file: File | undefined): Promise<void> => run(async () => {
 				:quiz="quiz"
 				:accent="ANSWER_COLORS[quizIndex % ANSWER_COLORS.length]"
 				:can-duplicate="!atQuizLimit"
-				@open="openQuiz(quiz)"
+				@open="opening = quiz"
 				@close="closing = quiz"
 				@share="sharing = quiz"
 				@duplicate="duplicateQuiz(quiz)"
@@ -168,6 +172,7 @@ const importQuiz = (file: File | undefined): Promise<void> => run(async () => {
 			/>
 		</div>
 
+		<OpenModeModal :open="Boolean(opening)" @close="opening = null" @pick="openQuiz" />
 		<ShareModal :code="sharing?.code ?? null" @close="sharing = null" />
 		<ImportModal :open="importing" @close="importing = false" @file="importQuiz" />
 

@@ -1,4 +1,4 @@
-import type { RevealMode } from '../quiz/quiz.types';
+import type { GameMode, RevealMode } from '../quiz/quiz.types';
 
 export type GamePhase = 'lobby' | 'countdown' | 'question' | 'reveal' | 'end';
 
@@ -19,6 +19,7 @@ export interface PlayerPublic {
 }
 
 export interface HostState {
+	mode: GameMode;
 	phase: GamePhase;
 	paused: boolean;
 	code: string | null;
@@ -33,6 +34,8 @@ export interface HostState {
 	displayConnected: boolean;
 	remotesCount: number;
 	players: PlayerPublic[];
+	/** Aloud mode: whose turn it is (countdown, question and reveal); null otherwise. */
+	turnPlayerId: number | null;
 	question: {
 		index: number;
 		text: string;
@@ -96,7 +99,9 @@ export type ClientMessage =
 	| { type: 'cancel-question' }
 	| { type: 'profile'; nickname: string; avatar: string }
 	| { type: 'kick'; playerId: number }
-	| { type: 'answer'; index: number };
+	| { type: 'answer'; index: number }
+	| { type: 'add-player'; nickname: string; avatar: string }
+	| { type: 'judge'; index: number | null };
 
 export type ServerMessage =
 	| { type: 'host-state'; state: HostState }

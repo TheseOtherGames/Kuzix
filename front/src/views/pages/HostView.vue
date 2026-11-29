@@ -21,6 +21,7 @@ import { GameSocket } from '@/utils/GameSocket';
 import { api } from '@/utils/API';
 import { auth } from '@/utils/Auth';
 import { toast } from '@/utils/Toast';
+import { randomBase } from '@/utils/Avatars';
 
 const route = useRoute();
 const router = useRouter();
@@ -56,12 +57,16 @@ const socket = new GameSocket(
 onBeforeUnmount(() => socket.close());
 
 const isLastQuestion = computed(() => state.value?.question?.index === (state.value?.questionsCount ?? 0) - 1);
+// Aloud mode: the player whose turn it is (countdown, question, reveal).
+const turn = computed(() => state.value?.players.find((player) => player.id === state.value?.turnPlayerId) ?? null);
 const nextLabel = computed(() => (isLastQuestion.value ? t('host.final') : t('host.next')));
 
 const next = (): void => socket.send({ type: 'next' });
 const togglePause = (): void => socket.send({ type: 'pause', paused: !state.value?.paused });
 // This device takes the board; the one showing it until now becomes a remote.
 const showHere = (): void => socket.send({ type: 'display' });
+const judge = (index: number | null): void => socket.send({ type: 'judge', index });
+const addPlayer = (nickname: string): void => socket.send({ type: 'add-player', nickname, avatar: randomBase() });
 const sendSettings = (settings: { revealMode: RevealMode; countdown: number }): void => socket.send({ type: 'settings', ...settings });
 
 const askKick = (player: PlayerPublic): void => {
@@ -74,9 +79,9 @@ const kick = (): void => {
 	kickTarget.value = null;
 };
 
-// Settings, players and the kick confirmation pause a running game while any of them is open,
+// Settings, players, remote and the kick confirmation pause a running game while any of them is open,
 // and resume it when the last one closes (only if they were what paused it).
-const pausingPopupOpen = computed(() => settingsOpen.value || playersOpen.value || Boolean(kickTarget.value));
+const pausingPopupOpen = computed(() => settingsOpen.value || playersOpen.value || remoteOpen.value || Boolean(kickTarget.value));
 watch(pausingPopupOpen, (open) => {
 	if (open && state.value?.phase !== 'lobby' && !state.value?.paused) {
 		pausedByPopup = true;
@@ -133,7 +138,7 @@ const regenerateCode = async (): Promise<void> => {
 					<AppIcon :name="state.paused ? 'play' : 'pause'" />
 				</button>
 				<button
-					v-if="state.phase !== 'lobby'"
+					v-if="state.phase !== 'lobby' && state.mode === 'phones'"
 					type="button"
 					class="round"
 					:data-tip="t('host.players')"
@@ -163,10 +168,12 @@ const regenerateCode = async (): Promise<void> => {
 			v-else-if="!state.isDisplay"
 			:state="state"
 			:next-label="nextLabel"
+			:turn="turn"
 			@next="next"
 			@pause="togglePause"
 			@cancel="cancelOpen = true"
 			@show-here="showHere"
+			@judge="judge"
 		/>
 
 		<MessageScreen v-else-if="state.paused" icon="pause" :title="t('host.pausedTitle')" :text="t('host.pausedText')" badge projected>
@@ -175,6 +182,7 @@ const regenerateCode = async (): Promise<void> => {
 
 		<HostLobby
 			v-else-if="state.phase === 'lobby'"
+			:mode="state.mode"
 			:title="state.title"
 			:code="state.code ?? ''"
 			:players="state.players"
@@ -186,6 +194,7 @@ const regenerateCode = async (): Promise<void> => {
 			@recode="recodeOpen = true"
 			@kick="askKick"
 			@start="next"
+			@add="addPlayer"
 		/>
 
 		<CountdownScreen
@@ -194,6 +203,7 @@ const regenerateCode = async (): Promise<void> => {
 			:total="state.questionsCount"
 			:remaining-ms="state.countdown.remainingMs"
 			:running="!state.paused"
+			:turn="turn"
 			projected
 		/>
 
@@ -203,8 +213,10 @@ const regenerateCode = async (): Promise<void> => {
 			:question="state.question"
 			:next-label="nextLabel"
 			:is-last-question="isLastQuestion"
+			:turn="turn"
 			@next="next"
 			@cancel="cancelOpen = true"
+			@judge="judge"
 		/>
 
 		<FinalRanking v-else-if="state.phase === 'end'" :players="state.players" />

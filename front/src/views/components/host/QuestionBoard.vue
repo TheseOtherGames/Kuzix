@@ -6,9 +6,10 @@ import TimerRing from '@/views/components/game/TimerRing.vue';
 import DifficultyBadge from '@/views/components/game/DifficultyBadge.vue';
 import Leaderboard from '@/views/components/game/Leaderboard.vue';
 import AnswerProgress from '@/views/components/host/AnswerProgress.vue';
+import PlayerChip from '@/views/components/game/PlayerChip.vue';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
-import type { HostState } from '@/interfaces/Game/GameInterface';
+import type { HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
 import { t } from '@/i18n';
 
 const props = defineProps<{
@@ -16,12 +17,29 @@ const props = defineProps<{
 	question: NonNullable<HostState['question']>;
 	nextLabel: string;
 	isLastQuestion: boolean;
+	/** Aloud mode: the player answering this question. */
+	turn: PlayerPublic | null;
 }>();
 
-const emit = defineEmits<{ next: []; cancel: [] }>();
+const emit = defineEmits<{ next: []; cancel: []; judge: [index: number | null] }>();
 
 const showReveal = computed(() => props.state.phase === 'reveal' && props.state.revealMode === 'question');
 const answeredCount = computed(() => props.state.players.filter((player) => player.answered).length);
+// Aloud: the host taps the answer the player said, so the tiles are live while the question runs.
+const judging = computed(() => Boolean(props.turn) && props.state.phase === 'question' && !props.state.paused);
+const given = computed(() => {
+	const index = props.state.reveal?.counts.findIndex((count) => count > 0) ?? -1;
+
+	return index < 0 ? null : index;
+});
+const right = computed(() => given.value !== null && Boolean(props.state.reveal?.correct.includes(given.value)));
+const verdict = computed(() => {
+	if (given.value === null) {
+		return t('common.noAnswer');
+	}
+
+	return right.value ? t('aloud.right') : t('aloud.wrong');
+});
 </script>
 
 <template>
@@ -38,12 +56,19 @@ const answeredCount = computed(() => props.state.players.filter((player) => play
 			</div>
 
 			<div class="center-stage">
-				<AnswerChart v-if="showReveal && state.reveal" :counts="state.reveal.counts" :correct="state.reveal.correct" />
+				<div v-if="turn" class="turn">
+					<PlayerChip :avatar="turn.avatar" :nickname="turn.nickname" />
+					<p v-if="state.phase === 'question'" class="muted">{{ t('aloud.answerOutLoud') }}</p>
+					<p v-else-if="showReveal" class="verdict" :class="{ good: right }">{{ verdict }}</p>
+					<p v-else class="muted"><AppIcon name="lock" /> {{ t('host.locked') }}</p>
+				</div>
+				<AnswerChart v-else-if="showReveal && state.reveal" :counts="state.reveal.counts" :correct="state.reveal.correct" />
 				<p v-else-if="state.phase === 'reveal'" class="locked"><AppIcon name="lock" /> {{ t('host.locked') }}</p>
 				<AnswerProgress v-else :answered="answeredCount" :total="state.players.length" />
 			</div>
 
 			<div class="side">
+				<BaseButton v-if="judging" variant="ghost" block @click="emit('judge', null)">{{ t('common.noAnswer') }}</BaseButton>
 				<template v-if="state.phase === 'reveal'">
 					<Leaderboard v-if="showReveal && !isLastQuestion" :entries="state.players" :limit="5" />
 					<BaseButton size="lg" block @click="emit('next')">{{ nextLabel }}</BaseButton>
@@ -56,9 +81,11 @@ const answeredCount = computed(() => props.state.players.filter((player) => play
 			class="answers"
 			:count="question.answers.length"
 			:texts="question.answers"
+			:selected="turn && showReveal ? given : null"
 			:correct="showReveal ? state.reveal?.correct : null"
-			:counts="showReveal ? state.reveal?.counts : null"
-			disabled
+			:counts="showReveal && !turn ? state.reveal?.counts : null"
+			:disabled="!judging"
+			@select="emit('judge', $event)"
 		/>
 	</section>
 </template>
@@ -127,6 +154,29 @@ const answeredCount = computed(() => props.state.players.filter((player) => play
 
 .center-stage > .chart {
 	width: 100%;
+}
+
+.turn {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1rem;
+	font-size: clamp(1.3rem, 2.6vw, 2.2rem);
+	text-align: center;
+}
+
+.turn p {
+	margin: 0;
+	font-weight: 600;
+}
+
+.verdict {
+	color: var(--danger);
+	font-size: 1.4em;
+}
+
+.verdict.good {
+	color: var(--success);
 }
 
 .locked {

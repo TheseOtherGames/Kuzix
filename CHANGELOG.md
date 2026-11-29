@@ -1,9 +1,12 @@
 # Changelog
 
-## 0.8.2 - 2026-11-29
+## 0.8.2 - 2026-11-30
 - [feat] Seasonal decorations: Christmas, Valentine's, April fools, beach, school, Halloween
 - [feat] Settings to turn off decorations and animations
+- [feat] Out loud mode: no phones, players answer in turns (#1)
 - [fix] One account per email, whatever its letter case
+- [fix] Opening the remote window pauses the game
+- [refactor] Game engine ready for more game modes
 
 ## 0.8.1 - 2026-11-28
 - [feat] Drive a game from your phone as a remote

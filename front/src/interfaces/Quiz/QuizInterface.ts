@@ -2,6 +2,9 @@ import type { UserRole } from '@/interfaces/User/UserInterface';
 
 export type RevealMode = 'question' | 'end';
 
+// phones: players join with the code on their phones. aloud: no phones, players answer out loud in turns, the host judges.
+export type GameMode = 'phones' | 'aloud';
+
 export interface AnswerDraft {
 	text: string;
 	isCorrect: boolean;
@@ -101,13 +104,15 @@ export interface RunPlayer {
 // One answer given by a player; question and answer are 0-based positions in the quiz.
 export interface RunAnswer {
 	question: number;
-	answer: number;
+	// null = asked but not answered (aloud turns).
+	answer: number | null;
 	timeMs: number;
 	points: number;
 }
 
 export interface Run {
 	id: number;
+	mode: GameMode;
 	startedAt: string;
 	endedAt: string | null;
 	players: RunPlayer[];

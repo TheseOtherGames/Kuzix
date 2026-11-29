@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import CountdownNumber from '@/views/components/game/CountdownNumber.vue';
+import PlayerChip from '@/views/components/game/PlayerChip.vue';
+import type { PlayerPublic } from '@/interfaces/Game/GameInterface';
 import { t } from '@/i18n';
 
 defineProps<{
@@ -8,6 +10,8 @@ defineProps<{
 	remainingMs: number;
 	running: boolean;
 	projected?: boolean;
+	/** Aloud mode: the player who answers next. */
+	turn?: PlayerPublic | null;
 }>();
 </script>
 
@@ -15,7 +19,11 @@ defineProps<{
 	<section class="countdown-screen" :class="{ projected }">
 		<p class="label muted">{{ t('host.questionOf', { n: index + 1, total }) }}</p>
 		<CountdownNumber :remaining-ms="remainingMs" :running="running" />
-		<h1 class="ready">{{ t('host.getReady') }}</h1>
+		<template v-if="turn">
+			<h1 class="ready">{{ t('aloud.turnOf') }}</h1>
+			<PlayerChip class="turn" :avatar="turn.avatar" :nickname="turn.nickname" />
+		</template>
+		<h1 v-else class="ready">{{ t('host.getReady') }}</h1>
 	</section>
 </template>
 
@@ -47,6 +55,10 @@ defineProps<{
 .projected .ready {
 	margin: 0;
 	font-size: clamp(2rem, 5vw, 4rem);
+}
+
+.turn {
+	font-size: clamp(1.2rem, 3vw, 2.4rem);
 }
 
 @keyframes pop {

@@ -5,13 +5,15 @@ import QrCode from '@/views/components/utils/image/QrCode.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
 import ProgressBar from '@/views/components/utils/progress/ProgressBar.vue';
 import PlayerChip from '@/views/components/game/PlayerChip.vue';
+import AddPlayerForm from '@/views/components/host/AddPlayerForm.vue';
 import type { PlayerPublic } from '@/interfaces/Game/GameInterface';
-import type { RevealMode } from '@/interfaces/Quiz/QuizInterface';
+import type { GameMode, RevealMode } from '@/interfaces/Quiz/QuizInterface';
 import { t, tp } from '@/i18n';
 import { copyText } from '@/utils/Clipboard';
 import { toast } from '@/utils/Toast';
 
 const props = defineProps<{
+	mode: GameMode;
 	title: string;
 	code: string;
 	players: PlayerPublic[];
@@ -21,7 +23,7 @@ const props = defineProps<{
 	maxPlayers: number | null;
 }>();
 
-const emit = defineEmits<{ recode: []; kick: [player: PlayerPublic]; start: []; settings: [] }>();
+const emit = defineEmits<{ recode: []; kick: [player: PlayerPublic]; start: []; settings: []; add: [nickname: string] }>();
 
 const joinLink = computed(() => `${location.origin}/play/${props.code}`);
 // The home page has the code form, so the bare host is all players need to type.
@@ -73,7 +75,10 @@ const shareLink = async (): Promise<void> => {
 <template>
 	<section class="lobby">
 		<div class="lobby-card">
-			<aside class="join" aria-labelledby="join-title">
+			<aside v-if="mode === 'aloud'" class="join">
+				<AddPlayerForm @add="emit('add', $event)" />
+			</aside>
+			<aside v-else class="join" aria-labelledby="join-title">
 				<h2 id="join-title" class="join-title">{{ t('host.joinTitle') }}</h2>
 				<ol class="steps">
 					<li class="step">
@@ -126,13 +131,13 @@ const shareLink = async (): Promise<void> => {
 						:key="player.id"
 						:avatar="player.avatar"
 						:nickname="player.nickname"
-						:dimmed="!player.connected"
+						:dimmed="mode === 'phones' && !player.connected"
 						removable
 						@remove="emit('kick', player)"
 					/>
 					<div v-if="!players.length" class="waiting">
 						<span class="waiting-icon"><AppIcon name="players" /></span>
-						<p class="muted">{{ t('host.waitingPlayers') }}</p>
+						<p class="muted">{{ t(mode === 'aloud' ? 'aloud.noPlayers' : 'host.waitingPlayers') }}</p>
 					</div>
 				</div>
 

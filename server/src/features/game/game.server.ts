@@ -1,14 +1,15 @@
 import type { IncomingMessage, Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { ClientMessage } from './game.types';
-import type { Quiz } from '../quiz/quiz.types';
+import type { GameMode, Quiz } from '../quiz/quiz.types';
 import { verifyToken } from '../auth/auth.service';
 import { assert, HttpError } from '../../core/httpError';
 import { createLimiter } from '../../core/rateLimit';
-import { findQuizIdByCode, findQuizIdByUid, getOpenRunId, getQuiz, MAX_COUNTDOWN } from '../quiz/quiz.service';
+import { findQuizIdByCode, findQuizIdByUid, getOpenRun, getQuiz, MAX_COUNTDOWN } from '../quiz/quiz.service';
 import { cleanAvatar, cleanUsername, findUserById } from '../user/user.service';
 import { PLANS } from '../user/plans';
 import { Game, send, type GamePlayer } from './game';
+import { AloudGame } from './aloud.game';
 import { findPlayerByToken, games } from './game.registry';
 
 interface Session {
@@ -16,17 +17,23 @@ interface Session {
 	player?: GamePlayer;
 }
 
+// One class per game mode (runs.mode). A new mode: a Game subclass, its entry here, its host messages in handle().
+const GAME_MODES: Record<GameMode, new (quiz: Quiz, runId: number) => Game> = {
+	phones: Game,
+	aloud: AloudGame,
+};
+
 // Returns the live game of an open quiz, or a just-finished one so its results stay reachable.
 const loadGame = async (quiz: Quiz): Promise<Game | null> => {
-	const runId = await getOpenRunId(quiz.id);
+	const run = await getOpenRun(quiz.id);
 	const current = games.get(quiz.id);
-	if (current && (current.runId === runId || (!runId && current.phase === 'end'))) {
+	if (current && (current.runId === run?.id || (!run && current.phase === 'end'))) {
 		return current;
 	}
-	if (!runId) {
+	if (!run) {
 		return null;
 	}
-	const game = new Game(quiz, runId);
+	const game = new GAME_MODES[run.mode](quiz, run.id);
 	games.set(quiz.id, game);
 
 	return game;
@@ -141,6 +148,21 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 		case 'kick': {
 			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			session.game.kick(Number(message.playerId));
+
+			return session;
+		}
+		case 'add-player': {
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
+			assert(session.game instanceof AloudGame, 'Players join with the code in this game', 409);
+			const maxPlayers = (await findUserById(session.game.quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers;
+			await session.game.addGuest(cleanUsername(message.nickname), cleanAvatar(message.avatar), maxPlayers);
+
+			return session;
+		}
+		case 'judge': {
+			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
+			assert(session.game instanceof AloudGame, 'Players answer on their phones in this game', 409);
+			session.game.judge(Number.isInteger(message.index) ? message.index : null);
 
 			return session;
 		}

@@ -1,7 +1,7 @@
 import { WebSocket } from 'ws';
 import { pool } from '../../core/db/pool';
 import type { GamePhase, HostState, PlayerState, ServerMessage } from './game.types';
-import type { Quiz, RevealMode } from '../quiz/quiz.types';
+import type { GameMode, Quiz, RevealMode } from '../quiz/quiz.types';
 import { randomToken } from '../auth/auth.service';
 import { HttpError } from '../../core/httpError';
 import { closeRun } from '../quiz/quiz.service';
@@ -26,7 +26,10 @@ export const send = (ws: WebSocket | null, message: ServerMessage): void => {
 	}
 };
 
+// The phones mode, and the base of every other mode: a mode subclass overrides the protected hooks
+// (questionsCount, points, everyoneAnswered, turnPlayer, closeQuestion) and adds its own host actions.
 export class Game {
+	readonly mode: GameMode = 'phones';
 	// The host's devices (same owner account): one display shows the board, the others are remotes.
 	display: WebSocket | null = null;
 	remotes = new Set<WebSocket>();
@@ -36,13 +39,13 @@ export class Game {
 	// Live copy: the host can change it mid-game without touching the (frozen) quiz.
 	revealMode: RevealMode;
 	countdownSeconds: number;
-	private index = -1;
+	protected index = -1;
 	private countdownEndsAt = 0;
 	private pausedRemainingMs = 0;
 	private cancelled = new Set<number>();
 	// Game DB writes run one after another, so a later write (cancel, results) never overtakes an answer.
 	private writes: Promise<void> = Promise.resolve();
-	private questionStartedAt = 0;
+	protected questionStartedAt = 0;
 	private timer: NodeJS.Timeout | null = null;
 	// Seats being inserted, counted so parallel joins can't overshoot maxPlayers.
 	private joining = 0;
@@ -54,8 +57,26 @@ export class Game {
 		this.countdownSeconds = quiz.countdown;
 	}
 
-	private get question() {
+	protected get question() {
 		return this.quiz.questions[this.index];
+	}
+
+	// Questions this game plays, in quiz order.
+	get questionsCount(): number {
+		return this.quiz.questions.length;
+	}
+
+	// The player who must answer the current question; null when everyone answers.
+	protected turnPlayer(): GamePlayer | null {
+		return null;
+	}
+
+	protected points(elapsedMs: number): number {
+		return computePoints(this.question.difficulty, elapsedMs, this.question.timeLimit);
+	}
+
+	protected everyoneAnswered(): boolean {
+		return [...this.players.values()].filter((player) => player.ws).every((player) => player.answers.has(this.index));
 	}
 
 	// The first device shows the board; later ones are remotes until they take the display with showHere.
@@ -89,7 +110,7 @@ export class Game {
 		this.broadcast();
 	}
 
-	async addPlayer(ws: WebSocket, nickname: string, avatar: string, userId: number | null, maxPlayers: number): Promise<GamePlayer> {
+	async addPlayer(ws: WebSocket | null, nickname: string, avatar: string, userId: number | null, maxPlayers: number): Promise<GamePlayer> {
 		if (this.phase === 'end') {
 			throw new HttpError(409, 'This game is over');
 		}
@@ -180,7 +201,7 @@ export class Game {
 		if (this.phase === 'lobby' && this.players.size === 0) {
 			throw new HttpError(409, 'Wait for at least one player');
 		}
-		if (this.index + 1 >= this.quiz.questions.length) {
+		if (this.index + 1 >= this.questionsCount) {
 			void this.finish();
 
 			return;
@@ -213,11 +234,18 @@ export class Game {
 		if (!answer) {
 			return;
 		}
-		const points = answer.isCorrect
-			? computePoints(this.question.difficulty, Date.now() - this.questionStartedAt, this.question.timeLimit)
-			: 0;
+		const points = answer.isCorrect ? this.points(Date.now() - this.questionStartedAt) : 0;
 		player.answers.set(this.index, { index: index as number, points });
 		player.score += points;
+		this.saveAnswer(player, answer.id, points);
+		if (!this.closeQuestionIfAllAnswered()) {
+			this.sendHost();
+			this.sendPlayer(player);
+		}
+	}
+
+	// answerId null = asked but not answered.
+	protected saveAnswer(player: GamePlayer, answerId: number | null, points: number): void {
 		this.persist(
 			'save answer',
 			`WITH saved AS (
@@ -227,15 +255,11 @@ export class Game {
 			[
 				player.id,
 				this.question.id,
-				answer.id,
+				answerId,
 				Date.now() - this.questionStartedAt,
 				points,
 			],
 		);
-		if (!this.closeQuestionIfAllAnswered()) {
-			this.sendHost();
-			this.sendPlayer(player);
-		}
 	}
 
 	// Host decision after a question (bad wording, wrong answer key…): nobody keeps points for it. Answers stay for the stats.
@@ -336,9 +360,8 @@ export class Game {
 		this.players.forEach((player) => send(player.ws, { type: 'closed' }));
 	}
 
-	private closeQuestionIfAllAnswered(): boolean {
-		const connected = [...this.players.values()].filter((player) => player.ws);
-		if (!this.paused && this.phase === 'question' && connected.every((player) => player.answers.has(this.index))) {
+	protected closeQuestionIfAllAnswered(): boolean {
+		if (!this.paused && this.phase === 'question' && this.everyoneAnswered()) {
 			this.closeQuestion();
 
 			return true;
@@ -347,7 +370,7 @@ export class Game {
 		return false;
 	}
 
-	private closeQuestion(): void {
+	protected closeQuestion(): void {
 		this.clearTimer();
 		this.phase = 'reveal';
 		this.broadcast();
@@ -422,6 +445,7 @@ export class Game {
 		const question = this.inQuestion() ? this.question : null;
 
 		return {
+			mode: this.mode,
 			phase: this.phase,
 			paused: this.paused,
 			code: this.quiz.code,
@@ -429,7 +453,7 @@ export class Game {
 			revealMode: this.revealMode,
 			countdownSeconds: this.countdownSeconds,
 			countdown: this.countdownState(),
-			questionsCount: this.quiz.questions.length,
+			questionsCount: this.questionsCount,
 			maxPlayers: this.maxPlayers,
 			isDisplay: this.display === ws,
 			displayConnected: Boolean(this.display),
@@ -445,6 +469,7 @@ export class Game {
 					answered: player.answers.has(this.index),
 				}))
 				.sort((first, second) => first.rank - second.rank),
+			turnPlayerId: this.phase === 'lobby' || this.phase === 'end' ? null : this.turnPlayer()?.id ?? null,
 			question: question && {
 				index: this.index,
 				text: question.text,
@@ -473,7 +498,7 @@ export class Game {
 			paused: this.paused,
 			code: this.quiz.code,
 			title: this.quiz.title,
-			questionsCount: this.quiz.questions.length,
+			questionsCount: this.questionsCount,
 			countdown: this.countdownState(),
 			playersCount: this.players.size,
 			hostConnected: this.hostConnected,
@@ -520,7 +545,7 @@ export class Game {
 	}
 
 	// Full snapshots on every change, switch to diffs if rooms grow past a few hundred players.
-	private broadcast(): void {
+	protected broadcast(): void {
 		this.sendHost();
 		this.players.forEach((player) => this.sendPlayer(player));
 	}

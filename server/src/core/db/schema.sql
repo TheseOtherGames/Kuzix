@@ -128,6 +128,9 @@ ALTER TABLE runs ADD COLUMN IF NOT EXISTS cleared_at TIMESTAMPTZ;
 
 CREATE UNIQUE INDEX IF NOT EXISTS runs_one_open_per_quiz ON runs (quiz_id) WHERE ended_at IS NULL;
 
+-- Game mode of the run: 'phones' (players join with the code) or 'aloud' (no phones, the host adds players and judges).
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'phones' CHECK (mode IN ('phones', 'aloud'));
+
 -- Needs runs, so it sits after its CREATE TABLE (a fresh database has no runs before).
 UPDATE quizzes q SET code = NULL
 WHERE code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.quiz_id = q.id AND r.ended_at IS NULL);
@@ -154,6 +157,9 @@ CREATE TABLE IF NOT EXISTS player_answers (
 	points INTEGER NOT NULL,
 	PRIMARY KEY (player_id, question_id)
 );
+
+-- NULL = the question was asked to this player but they gave no answer (aloud mode, where each player only gets their turns).
+ALTER TABLE player_answers ALTER COLUMN answer_id DROP NOT NULL;
 
 -- Moderation history on the owner: one row per quiz warning or ban, kept when the quiz is cleared.
 CREATE TABLE IF NOT EXISTS user_notes (

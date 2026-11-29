@@ -33,7 +33,7 @@ const emit = defineEmits<{ pick: [run: Run]; exportStats: [run: Run]; exportAnsw
 			</thead>
 			<tbody>
 				<tr v-for="session in sessions" :key="session.run.id">
-					<td class="nowrap"><button type="button" class="link" @click="emit('pick', session.run)">{{ label(session.run) }}</button></td>
+					<td class="nowrap"><button type="button" class="link" @click="emit('pick', session.run)">{{ label(session.run) }}</button><span v-if="session.run.mode === 'aloud'" class="mode-badge">{{ t('mode.aloud') }}</span></td>
 					<td>{{ session.run.endedAt ? t('results.finished') : t('results.inProgress') }}</td>
 					<td class="num">{{ session.run.players.length }}</td>
 					<td class="num">{{ session.avg }}</td>
@@ -101,5 +101,13 @@ h2 {
 	height: 1px;
 	overflow: hidden;
 	clip-path: inset(50%);
+}
+.mode-badge {
+	margin-left: 0.5rem;
+	padding: 0.1em 0.6em;
+	border-radius: 999px;
+	background: var(--surface-2);
+	font-size: 0.8em;
+	font-weight: 600;
 }
 </style>
