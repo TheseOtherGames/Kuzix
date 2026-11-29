@@ -26,6 +26,12 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
 -- Last confirmation email sent, to throttle resends.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS verification_sent_at TIMESTAMPTZ;
 
+-- One account per email, case-insensitively: older SSO sign-ups stored the provider's casing.
+-- If this fails at startup, two accounts share an address in different cases: merge them by hand.
+UPDATE users SET email = lower(email)
+WHERE email <> lower(email) AND NOT EXISTS (SELECT 1 FROM users other WHERE other.email = lower(users.email));
+CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users (lower(email));
+
 -- Account deleted by its owner: email, username and logins are wiped, quizzes and game history stay.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 
