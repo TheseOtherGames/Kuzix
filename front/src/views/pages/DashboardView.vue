@@ -11,7 +11,9 @@ import QuizCard from '@/views/components/dashboard/QuizCard.vue';
 import ShareModal from '@/views/components/dashboard/ShareModal.vue';
 import QuizPreviewList from '@/views/components/library/QuizPreviewList.vue';
 import ImportModal from '@/views/components/dashboard/ImportModal.vue';
-import type { Quiz, QuizDraft, QuizSummary } from '@/interfaces/Quiz/QuizInterface';
+import OpenModeModal from '@/views/components/dashboard/OpenModeModal.vue';
+import type { Quiz, QuizDraft, QuizSummary, RunMode } from '@/interfaces/Quiz/QuizInterface';
+import { consolePath } from '@/utils/Spoken';
 import { api } from '@/utils/API';
 import { ANSWER_COLORS } from '@/utils/Answers';
 import { downloadFile, slugify } from '@/utils/Download';
@@ -56,10 +58,17 @@ const run = async (action: () => Promise<void>, success?: string): Promise<void>
 	}
 };
 
-const openQuiz = (quiz: QuizSummary): Promise<void> => run(async () => {
-	await api(`/quizzes/${quiz.uid}/open`, 'POST');
-	router.push(`/host/${quiz.uid}`);
-}, t('dash.opened'));
+// Opening asks first how people will play: on their phones, or out loud in the room.
+const opening = ref<QuizSummary | null>(null);
+const openQuiz = (mode: RunMode): Promise<void> => {
+	const quiz = opening.value!;
+	opening.value = null;
+
+	return run(async () => {
+		await api(`/quizzes/${quiz.uid}/open`, 'POST', { mode });
+		router.push(consolePath(quiz.uid, mode));
+	}, mode === 'spoken' ? t('dash.openedSpoken') : t('dash.opened'));
+};
 
 const closeQuiz = (): Promise<void> => run(async () => {
 	await api(`/quizzes/${closing.value!.uid}/close`, 'POST');
@@ -156,7 +165,7 @@ const importQuiz = (file: File | undefined): Promise<void> => run(async () => {
 				:quiz="quiz"
 				:accent="ANSWER_COLORS[quizIndex % ANSWER_COLORS.length]"
 				:can-duplicate="!atQuizLimit"
-				@open="openQuiz(quiz)"
+				@open="opening = quiz"
 				@close="closing = quiz"
 				@share="sharing = quiz"
 				@duplicate="duplicateQuiz(quiz)"
@@ -169,6 +178,7 @@ const importQuiz = (file: File | undefined): Promise<void> => run(async () => {
 		</div>
 
 		<ShareModal :code="sharing?.code ?? null" @close="sharing = null" />
+		<OpenModeModal :open="Boolean(opening)" @close="opening = null" @pick="openQuiz" />
 		<ImportModal :open="importing" @close="importing = false" @file="importQuiz" />
 
 		<ConfirmModal :open="Boolean(closing)" :title="t('dash.closeTitle')" :confirm-label="t('dash.closeConfirm')" @close="closing = null" @confirm="closeQuiz">

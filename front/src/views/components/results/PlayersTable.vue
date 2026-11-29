@@ -51,7 +51,7 @@ const MEDALS = ['medal-gold', 'medal-silver', 'medal-bronze'];
 					</td>
 					<td v-if="showSession" class="muted nowrap">{{ label(row.run) }}</td>
 					<td class="num strong">{{ row.player.score }}</td>
-					<td class="num">{{ row.correct }}/{{ questions.length }}</td>
+					<td class="num">{{ row.correct }}/{{ row.slots }}</td>
 					<td class="num">{{ row.accuracy }}</td>
 					<td class="num">{{ row.avgTime }}</td>
 					<td>

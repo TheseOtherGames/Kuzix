@@ -8,7 +8,7 @@ import { closeRun } from '../quiz/quiz.service';
 import { computePoints, computeRanks } from './scoring';
 import { games } from './game.registry';
 
-const FINISHED_GAME_TTL_MS = 30 * 60 * 1000;
+export const FINISHED_GAME_TTL_MS = 30 * 60 * 1000;
 
 export interface GamePlayer {
 	id: number;

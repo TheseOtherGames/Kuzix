@@ -5,32 +5,52 @@ import type { Quiz } from '../quiz/quiz.types';
 import { verifyToken } from '../auth/auth.service';
 import { assert, HttpError } from '../../core/httpError';
 import { createLimiter } from '../../core/rateLimit';
-import { findQuizIdByCode, findQuizIdByUid, getOpenRunId, getQuiz, MAX_COUNTDOWN } from '../quiz/quiz.service';
+import { findQuizIdByCode, findQuizIdByUid, findSpokenRunByDisplayToken, getOpenRun, getQuiz, MAX_COUNTDOWN } from '../quiz/quiz.service';
 import { cleanAvatar, cleanUsername, findUserById } from '../user/user.service';
 import { PLANS } from '../user/plans';
 import { Game, send, type GamePlayer } from './game';
 import { findPlayerByToken, games } from './game.registry';
+import { MAX_PLAYERS, SpokenGame } from './spoken/spoken.game';
+import { handleSpokenCommand } from './spoken/spoken.server';
 
 interface Session {
-	game: Game;
+	game: Game | SpokenGame;
 	player?: GamePlayer;
 }
 
+const isOver = (game: Game | SpokenGame): boolean => (game instanceof Game ? game.phase === 'end' : game.phase === 'finished');
+
 // Returns the live game of an open quiz, or a just-finished one so its results stay reachable.
-const loadGame = async (quiz: Quiz): Promise<Game | null> => {
-	const runId = await getOpenRunId(quiz.id);
+// The run's mode decides the kind of game: phones or out loud in the room.
+const loadGame = async (quiz: Quiz): Promise<Game | SpokenGame | null> => {
+	const run = await getOpenRun(quiz.id);
 	const current = games.get(quiz.id);
-	if (current && (current.runId === runId || (!runId && current.phase === 'end'))) {
+	if (current && (current.runId === run?.id || (!run && isOver(current)))) {
 		return current;
 	}
-	if (!runId) {
+	if (!run) {
 		return null;
 	}
-	const game = new Game(quiz, runId);
+	const game = run.mode === 'spoken' ? new SpokenGame(quiz, run.id, run.displayToken!) : new Game(quiz, run.id);
 	games.set(quiz.id, game);
 
 	return game;
 };
+
+// The owner's game, for both kinds of host greeting.
+const loadOwnedGame = async (quizUid: unknown, token: unknown): Promise<Game | SpokenGame> => {
+	const userId = verifyToken(String(token))?.userId ?? null;
+	const quizId = await findQuizIdByUid(quizUid);
+	const quiz = quizId ? await getQuiz(quizId) : null;
+	assert(quiz && userId === quiz.ownerId, 'Quiz not found', 404);
+	const game = await loadGame(quiz);
+	assert(game, 'Open the quiz before hosting it', 409);
+
+	return game;
+};
+
+// Projector links are 128-bit random, but wrong ones are still capped per IP like join codes.
+const displayGuesses = createLimiter(30, 60_000);
 
 // Codes are only 6 digits, so wrong guesses are capped per IP; right ones never count, so a classroom
 // behind one IP joins freely. ip null = unknown client (proxy not forwarding it): not limited.
@@ -46,7 +66,8 @@ export const findGameByCode = async (raw: unknown, ip: string | null): Promise<G
 		codeGuesses.hit(ip);
 	}
 
-	return game;
+	// Out-loud games have no join code, so this is only a safety net.
+	return game instanceof Game ? game : null;
 };
 
 // Same rule as Express 'trust proxy' loopback: behind the local nginx, the client is the last X-Forwarded-For entry.
@@ -61,16 +82,43 @@ const clientIp = (req: IncomingMessage): string | null => {
 };
 
 const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, session: Session | null): Promise<Session | null> => {
+	// Once a socket is in an out-loud game, all it can send are out-loud commands (checked there: host only).
+	if (session?.game instanceof SpokenGame) {
+		return await handleSpokenCommand(ws, message, session.game) ? session : null;
+	}
 	switch (message.type) {
 		case 'host': {
-			const userId = verifyToken(String(message.token))?.userId ?? null;
-			const quizId = await findQuizIdByUid(message.quizUid);
-			const quiz = quizId ? await getQuiz(quizId) : null;
-			assert(quiz && userId === quiz.ownerId, 'Quiz not found', 404);
-			const game = await loadGame(quiz);
-			assert(game, 'Open the quiz before hosting it', 409);
-			game.maxPlayers = (await findUserById(quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers;
+			const game = await loadOwnedGame(message.quizUid, message.token);
+			assert(game instanceof Game, 'This quiz is open to play out loud', 409);
+			game.maxPlayers = (await findUserById(game.quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers;
 			game.attachHost(ws);
+
+			return { game };
+		}
+		case 'spoken-host': {
+			assert(!session, 'Already in a game', 409);
+			const game = await loadOwnedGame(message.quizUid, message.token);
+			assert(game instanceof SpokenGame, 'This quiz is open for phones', 409);
+			const maxPlayers = (await findUserById(game.quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers;
+			game.maxPlayers = Math.min(MAX_PLAYERS, maxPlayers);
+			game.attachHost(ws);
+
+			return { game };
+		}
+		case 'spoken-display': {
+			assert(!session, 'Already in a game', 409);
+			assert(!ip || !displayGuesses.wait(ip), 'Too many wrong links, try again in a minute', 429);
+			const run = await findSpokenRunByDisplayToken(message.token);
+			const quiz = run ? await getQuiz(run.quizId) : null;
+			const game = quiz ? await loadGame(quiz) : null;
+			if (!(game instanceof SpokenGame) || game.displayToken !== message.token) {
+				if (ip) {
+					displayGuesses.hit(ip);
+				}
+
+				throw new HttpError(404, 'This projector link is not valid any more');
+			}
+			game.attachDisplay(ws);
 
 			return { game };
 		}

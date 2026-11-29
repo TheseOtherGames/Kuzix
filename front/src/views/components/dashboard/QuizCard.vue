@@ -5,6 +5,7 @@ import BaseCard from '@/views/components/utils/card/BaseCard.vue';
 import Notice from '@/views/components/utils/text/Notice.vue';
 import type { QuizSummary } from '@/interfaces/Quiz/QuizInterface';
 import { t, tp } from '@/i18n';
+import { consolePath } from '@/utils/Spoken';
 
 defineProps<{
 	quiz: QuizSummary;
@@ -33,6 +34,7 @@ const emit = defineEmits<{
 				<span v-if="quiz.source?.updateAvailable" class="status outdated" :data-tip="t('dash.updateTitle')"><AppIcon name="refresh" /> {{ t('dash.statusOutdated') }}</span>
 				<span v-if="quiz.isPublic" class="status public"><AppIcon name="globe" /> {{ t('dash.statusPublic') }}</span>
 				<span class="status" :class="{ open: quiz.isOpen }">{{ quiz.isOpen ? t('dash.statusOpen') : t('dash.statusClosed') }}</span>
+				<span v-if="quiz.mode === 'spoken'" class="status open"><AppIcon name="players" /> {{ t('dash.modeSpokenBadge') }}</span>
 			</div>
 		</div>
 		<p v-if="quiz.source" class="origin muted">
@@ -61,7 +63,7 @@ const emit = defineEmits<{
 			<h3 class="section-title">{{ t('dash.sectionPlay') }}</h3>
 			<div class="actions">
 				<template v-if="quiz.isOpen">
-					<BaseButton variant="success" :to="`/host/${quiz.uid}`"><AppIcon name="play" /> {{ t('dash.host') }}</BaseButton>
+					<BaseButton variant="success" :to="consolePath(quiz.uid, quiz.mode ?? 'players')"><AppIcon :name="quiz.mode === 'spoken' ? 'players' : 'play'" /> {{ t('dash.host') }}</BaseButton>
 					<BaseButton variant="danger" @click="emit('close')"><AppIcon name="stop" /> {{ t('dash.close') }}</BaseButton>
 				</template>
 				<BaseButton v-else-if="quiz.moderation !== 'banned'" variant="success" @click="emit('open')"><AppIcon name="play" /> {{ quiz.runsCount ? t('dash.reopen') : t('dash.open') }}</BaseButton>

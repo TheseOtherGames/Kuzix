@@ -1,5 +1,17 @@
 # Journal des modifications
 
+## 0.9.0 - 2026-11-29
+- [feat] Mode à voix haute : les joueurs répondent à voix haute dans la salle, sans téléphone
+- [feat] Choix entre téléphones et voix haute à l'ouverture d'un quiz
+- [feat] Console de l'animateur pour jouer à voix haute : réponses, questions à venir, classement
+- [feat] Écran du projecteur ouvert par un lien privé ou un QR code
+- [feat] Correction en touchant la réponse donnée, ou en Juste / Faux
+- [feat] Rebond optionnel : un tirage au sort équitable donne sa chance à un autre joueur
+- [feat] Correction d'un verdict passé, scores et classement recalculés et journalisés
+- [feat] Raccourcis clavier sur la console à voix haute
+- [feat] Parties à voix haute dans les résultats, avec un badge À voix haute
+- [feat] Télécommande sur téléphone pour la console à voix haute, avec échange de la console complète
+
 ## 0.8.1 - 2026-11-28
 - [feat] Pilote une partie depuis ton téléphone
 - [feat] Choisis quel appareil affiche la partie

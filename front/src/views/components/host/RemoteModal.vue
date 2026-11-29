@@ -4,7 +4,8 @@ import BaseModal from '@/views/components/utils/modal/BaseModal.vue';
 import QrCode from '@/views/components/utils/image/QrCode.vue';
 import { t, tp } from '@/i18n';
 
-defineProps<{ open: boolean; remotesCount: number }>();
+// hint: what a remote does on this page (the out-loud console has its own wording).
+defineProps<{ open: boolean; remotesCount: number; hint?: string }>();
 const emit = defineEmits<{ close: [] }>();
 
 // Same page: the server makes any extra device of the owner a remote.
@@ -13,7 +14,7 @@ const hostLink = location.href;
 
 <template>
 	<BaseModal :open="open" :title="t('remote.title')" @close="emit('close')">
-		<p>{{ t('remote.hint') }}</p>
+		<p>{{ hint ?? t('remote.hint') }}</p>
 		<QrCode class="qr" :value="hostLink" :label="t('remote.title')" />
 		<p class="muted">{{ remotesCount ? tp('remote.connected', remotesCount) : t('remote.none') }}</p>
 		<template #actions>

@@ -122,6 +122,11 @@ ALTER TABLE runs ADD COLUMN IF NOT EXISTS cleared_at TIMESTAMPTZ;
 
 CREATE UNIQUE INDEX IF NOT EXISTS runs_one_open_per_quiz ON runs (quiz_id) WHERE ended_at IS NULL;
 
+-- How the run is played: 'players' on their phones (join code), or 'spoken' in the room with no device
+-- (the host judges out-loud answers, a projector link shows the board). display_token = that link's secret.
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'players' CHECK (mode IN ('players', 'spoken'));
+ALTER TABLE runs ADD COLUMN IF NOT EXISTS display_token TEXT;
+
 -- Needs runs, so it sits after its CREATE TABLE (a fresh database has no runs before).
 UPDATE quizzes q SET code = NULL
 WHERE code IS NOT NULL AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.quiz_id = q.id AND r.ended_at IS NULL);
@@ -148,6 +153,9 @@ CREATE TABLE IF NOT EXISTS player_answers (
 	points INTEGER NOT NULL,
 	PRIMARY KEY (player_id, question_id)
 );
+
+-- Out-loud games: a wrong verdict (Right/Wrong judging) or a turn with no answer has no answer option.
+ALTER TABLE player_answers ALTER COLUMN answer_id DROP NOT NULL;
 
 -- Moderation history on the owner: one row per quiz warning or ban, kept when the quiz is cleared.
 CREATE TABLE IF NOT EXISTS user_notes (

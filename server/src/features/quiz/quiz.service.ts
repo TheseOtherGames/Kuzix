@@ -1,7 +1,7 @@
-import { randomInt } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import type pg from 'pg';
 import { pool, withTransaction } from '../../core/db/pool';
-import type { Answer, PublicProfile, PublicQuiz, QuizPreview, Question, Quiz, QuizInput, QuizSummary, Run, RunAnswer } from './quiz.types';
+import type { Answer, OpenRun, PublicProfile, PublicQuiz, QuizPreview, Question, Quiz, QuizInput, QuizSummary, Run, RunAnswer, RunMode } from './quiz.types';
 import { assert, HttpError, isUniqueViolation } from '../../core/httpError';
 import { MAX_TITLE_LENGTH, uniqueTitle } from './title';
 import { findUserById } from '../user/user.service';
@@ -208,6 +208,7 @@ export const listQuizzes = async (ownerId: number): Promise<QuizSummary[]> => {
 		`SELECT q.uid, q.code, q.title, q.created_at AS "createdAt", q.is_public AS "isPublic",
 			q.moderation, q.moderation_reason AS "moderationReason",
 			EXISTS (SELECT 1 FROM runs r WHERE r.quiz_id = q.id AND r.ended_at IS NULL) AS "isOpen",
+			(SELECT r.mode FROM runs r WHERE r.quiz_id = q.id AND r.ended_at IS NULL) AS mode,
 			(SELECT count(*)::int FROM questions qu WHERE qu.quiz_id = q.id) AS "questionsCount",
 			(SELECT count(*)::int FROM runs r WHERE r.quiz_id = q.id AND r.cleared_at IS NULL) AS "runsCount",
 			CASE WHEN s.id IS NULL THEN NULL ELSE json_build_object(
@@ -378,12 +379,16 @@ export const duplicateQuiz = async (quiz: Quiz): Promise<string> => {
 	return createQuiz(quiz.ownerId, toInput(quiz), rows[0].id ? { id: rows[0].id, syncedAt: rows[0].syncedAt } : null);
 };
 
-// Opening is what gives the quiz its join code.
-export const openRun = async (quizId: number): Promise<void> => {
+// Opening a phone game is what gives the quiz its join code. A player game gets no code (nobody joins
+// with a phone) but a secret projector link instead.
+export const openRun = async (quizId: number, mode: RunMode = 'players'): Promise<void> => {
 	const { rowCount } = await pool.query(`SELECT 1 FROM quizzes WHERE id = $1 AND moderation = 'banned'`, [quizId]);
 	assert(!rowCount, 'This quiz was banned by a moderator', 403);
 	try {
-		await pool.query('INSERT INTO runs (quiz_id) VALUES ($1)', [quizId]);
+		await pool.query(
+			'INSERT INTO runs (quiz_id, mode, display_token) VALUES ($1, $2, $3)',
+			[quizId, mode, mode === 'spoken' ? randomBytes(16).toString('hex') : null],
+		);
 	} catch (error) {
 		if (isUniqueViolation(error)) {
 			throw new HttpError(409, 'This quiz is already open');
@@ -391,14 +396,37 @@ export const openRun = async (quizId: number): Promise<void> => {
 
 		throw error;
 	}
-	// Not in the insert's transaction (a unique violation would abort it); a crash between leaves an open quiz without code, closing it again fixes it.
-	await assignNewCode(quizId);
+	if (mode === 'players') {
+		// Not in the insert's transaction (a unique violation would abort it); a crash between leaves an open quiz without code, closing it again fixes it.
+		await assignNewCode(quizId);
+	}
+};
+
+export const getOpenRun = async (quizId: number): Promise<OpenRun | null> => {
+	const { rows } = await pool.query<OpenRun>(
+		'SELECT id, mode, display_token AS "displayToken" FROM runs WHERE quiz_id = $1 AND ended_at IS NULL',
+		[quizId],
+	);
+
+	return rows[0] ?? null;
 };
 
 export const getOpenRunId = async (quizId: number): Promise<number | null> => {
-	const { rows } = await pool.query<{ id: number }>('SELECT id FROM runs WHERE quiz_id = $1 AND ended_at IS NULL', [quizId]);
+	return (await getOpenRun(quizId))?.id ?? null;
+};
 
-	return rows[0]?.id ?? null;
+// The projector link of an open out-loud game: its token is the only thing the projector page knows.
+export const findSpokenRunByDisplayToken = async (token: unknown): Promise<{ quizId: number } | null> => {
+	if (typeof token !== 'string' || !/^[0-9a-f]{32}$/.test(token)) {
+		return null;
+	}
+	const { rows } = await pool.query<{ quizId: number }>(
+		`SELECT r.quiz_id AS "quizId" FROM runs r JOIN quizzes q ON q.id = r.quiz_id
+		WHERE r.display_token = $1 AND r.mode = 'spoken' AND r.ended_at IS NULL AND q.deleted_at IS NULL`,
+		[token],
+	);
+
+	return rows[0] ?? null;
 };
 
 // Gives the quiz a fresh code; the old code and its share links stop working.
@@ -459,7 +487,7 @@ export const clearStats = async (quizId: number, runId?: number): Promise<void> 
 
 export const listRuns = async (quizId: number): Promise<Run[]> => {
 	const runs = await pool.query<Omit<Run, 'players'>>(
-		'SELECT id, started_at AS "startedAt", ended_at AS "endedAt" FROM runs WHERE quiz_id = $1 AND cleared_at IS NULL ORDER BY started_at DESC',
+		'SELECT id, mode, started_at AS "startedAt", ended_at AS "endedAt" FROM runs WHERE quiz_id = $1 AND cleared_at IS NULL ORDER BY started_at DESC',
 		[quizId],
 	);
 	const players = await pool.query<Omit<Run['players'][number], 'answers'> & { runId: number }>(
@@ -474,7 +502,7 @@ export const listRuns = async (quizId: number): Promise<Run[]> => {
 		`SELECT pa.player_id AS "playerId", qu.position AS question, a.position AS answer, pa.time_ms AS "timeMs", pa.points
 		FROM player_answers pa
 		JOIN questions qu ON qu.id = pa.question_id
-		JOIN answers a ON a.id = pa.answer_id
+		LEFT JOIN answers a ON a.id = pa.answer_id
 		WHERE qu.quiz_id = $1`,
 		[quizId],
 	);

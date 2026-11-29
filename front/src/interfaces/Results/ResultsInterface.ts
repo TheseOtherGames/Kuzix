@@ -18,6 +18,8 @@ export interface PlayerRow {
 	run: Run;
 	rank: number | null;
 	correct: number;
+	// Questions the player was asked: all of them on phones, only its own turns (and rebounds) out loud.
+	slots: number;
 	accuracy: string;
 	avgTime: string;
 	strip: AnswerMark[];

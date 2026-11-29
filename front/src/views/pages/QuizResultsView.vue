@@ -45,7 +45,11 @@ const runOf = new Map<number, Run>();
 const percent = (part: number, total: number): string => (total ? `${Math.round((part / total) * 100)}%` : '–');
 const seconds = (totalMs: number, count: number): string => (count ? t('report.seconds', { n: (totalMs / count / 1000).toFixed(1) }) : '–');
 
-const isCorrect = (questionIndex: number, answerIndex: number): boolean => Boolean(questions.value[questionIndex]?.answers[answerIndex]?.isCorrect);
+// answer null = an out-loud turn judged wrong (or with no answer) without an option.
+const isCorrect = (questionIndex: number, answerIndex: number | null): boolean => answerIndex !== null && Boolean(questions.value[questionIndex]?.answers[answerIndex]?.isCorrect);
+
+// A phone player is asked every question; an out-loud player only gets its own turns (and rebounds).
+const slotsOf = (run: Run, player: RunPlayer): number => (run.mode === 'spoken' ? player.answers.length : questions.value.length);
 
 // Every player of the scope with their own totals, best score first.
 const players = computed((): PlayerRow[] => scopedRuns.value
@@ -59,7 +63,8 @@ const players = computed((): PlayerRow[] => scopedRuns.value
 			player,
 			run: runOf.get(player.id)!,
 			correct,
-			accuracy: percent(correct, questions.value.length),
+			slots: slotsOf(runOf.get(player.id)!, player),
+			accuracy: percent(correct, slotsOf(runOf.get(player.id)!, player)),
 			avgTime: seconds(timeMs, player.answers.length),
 			strip: byQuestion.map((entry, index): AnswerMark => (!entry ? 'none' : isCorrect(index, entry.answer) ? 'good' : 'bad')),
 		};
@@ -73,7 +78,7 @@ const ratio = (part: number, total: number): number | null => (total ? part / to
 const overview = computed(() => {
 	const list = players.value;
 	const given = list.reduce((sum, row) => sum + row.player.answers.length, 0);
-	const slots = list.length * questions.value.length;
+	const slots = list.reduce((sum, row) => sum + row.slots, 0);
 	const correct = list.reduce((sum, row) => sum + row.correct, 0);
 	const timeMs = list.reduce((sum, row) => sum + row.player.answers.reduce((total, entry) => total + entry.timeMs, 0), 0);
 	const avgScore = list.length ? Math.round(list.reduce((sum, row) => sum + row.player.score, 0) / list.length) : 0;
@@ -113,19 +118,21 @@ const questionStats = computed((): QuestionStat[] => {
 
 	return questions.value.map((question, index) => {
 		const given = list.flatMap((row) => row.player.answers.filter((entry) => entry.question === index));
+		// Out-loud players never given this question did not skip it.
+		const asked = list.filter((row) => row.run.mode !== 'spoken' || row.player.answers.some((entry) => entry.question === index)).length;
 		const counts = question.answers.map((_, answerIndex) => given.filter((entry) => entry.answer === answerIndex).length);
 		const correctIndexes = question.answers.flatMap((answer, answerIndex) => (answer.isCorrect ? [answerIndex] : []));
-		const correct = given.filter((entry) => correctIndexes.includes(entry.answer)).length;
+		const correct = given.filter((entry) => entry.answer !== null && correctIndexes.includes(entry.answer)).length;
 
 		return {
 			question,
 			index,
 			counts,
 			correctIndexes,
-			accuracy: percent(correct, list.length),
+			accuracy: percent(correct, asked),
 			avgTime: seconds(given.reduce((sum, entry) => sum + entry.timeMs, 0), given.length),
-			skipped: list.length - given.length,
-			avgPoints: list.length ? Math.round(given.reduce((sum, entry) => sum + entry.points, 0) / list.length) : 0,
+			skipped: asked - given.length,
+			avgPoints: asked ? Math.round(given.reduce((sum, entry) => sum + entry.points, 0) / asked) : 0,
 		};
 	});
 });
@@ -210,7 +217,11 @@ const exportAnswers = (run: Run): void => {
 		...questions.value.map((question, index) => {
 			const entry = player.answers.find((answer) => answer.question === index);
 
-			return entry ? question.answers[entry.answer]?.text ?? '' : t('common.noAnswer');
+			if (!entry) {
+				return t('common.noAnswer');
+			}
+
+			return entry.answer === null ? t('spoken.outLoud') : question.answers[entry.answer]?.text ?? '';
 		}),
 	]);
 	download(`answers${sessionSuffix(run)}`, [header, ...rows]);

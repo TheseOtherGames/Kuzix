@@ -1,6 +1,8 @@
 import { pool } from '../../core/db/pool';
 import { assert, HttpError, isUniqueViolation } from '../../core/httpError';
 import { abortGame, games } from '../game/game.registry';
+import type { Game } from '../game/game';
+import { SpokenGame } from '../game/spoken/spoken.game';
 import { closeOwnerRuns, closeRun } from '../quiz/quiz.service';
 import type { AdminLiveGame, AdminOverview, AdminQuiz, AdminReport, AdminRole, AdminUser, AdminUserDetail } from './admin.types';
 import type { Moderation } from '../quiz/quiz.types';
@@ -37,7 +39,7 @@ export const getOverview = async (): Promise<AdminOverview> => {
 	const live = [...games.values()];
 
 	return {
-		...rows[0], activity, liveGames: live.length, livePlayers: live.reduce((sum, game) => sum + game.players.size, 0),
+		...rows[0], activity, liveGames: live.length, livePlayers: live.reduce((sum, game) => sum + seatsOf(game).players, 0),
 	};
 };
 
@@ -125,6 +127,15 @@ export const listQuizzes = async (search: string): Promise<AdminQuiz[]> => {
 	return rows;
 };
 
+// Out-loud players are in the room with no device: every one of them counts as there.
+const seatsOf = (game: Game | SpokenGame): { players: number; connected: number } => {
+	if (game instanceof SpokenGame) {
+		return { players: game.players.length, connected: game.players.length };
+	}
+
+	return { players: game.players.size, connected: [...game.players.values()].filter((player) => player.ws).length };
+};
+
 export const listLiveGames = (): AdminLiveGame[] => {
 	return [...games.entries()].map(([quizId, game]) => ({
 		quizId,
@@ -132,8 +143,7 @@ export const listLiveGames = (): AdminLiveGame[] => {
 		code: game.quiz.code,
 		phase: game.phase,
 		hostConnected: game.hostConnected,
-		players: game.players.size,
-		connected: [...game.players.values()].filter((player) => player.ws).length,
+		...seatsOf(game),
 	}));
 };
 

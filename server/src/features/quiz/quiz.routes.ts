@@ -10,7 +10,7 @@ import {assignNewCode,
 	createQuiz,
 	deleteQuiz,
 	duplicateQuiz,
-	getOpenRunId,
+	getOpenRun,
 	hasAnswers,
 	isPlayerInQuiz,
 	listPublicQuizzes,
@@ -25,6 +25,7 @@ import {assignNewCode,
 	updateQuiz} from './quiz.service';
 import { findUserById, getPlayerAnswers } from '../user/user.service';
 import { abortGame, games } from '../game/game.registry';
+import { Game } from '../game/game';
 
 export const quizRouter = Router();
 
@@ -81,14 +82,21 @@ quizRouter.delete('/:id', requireQuizOwner, async (req, res) => {
 });
 
 quizRouter.post('/:id/code', requireQuizOwner, async (req, res) => {
-	assert(await getOpenRunId(req.quiz!.id), 'Open the quiz to get a code', 409);
+	const run = await getOpenRun(req.quiz!.id);
+	assert(run, 'Open the quiz to get a code', 409);
+	assert(run.mode === 'players', 'Out-loud games have no join code', 409);
 	const code = await assignNewCode(req.quiz!.id);
-	games.get(req.quiz!.id)?.setCode(code);
+	const game = games.get(req.quiz!.id);
+	if (game instanceof Game) {
+		game.setCode(code);
+	}
 	res.json({ code });
 });
 
 quizRouter.post('/:id/open', requireQuizOwner, async (req, res) => {
-	await openRun(req.quiz!.id);
+	const mode = req.body?.mode ?? 'players';
+	assert(mode === 'players' || mode === 'spoken', 'Invalid game mode');
+	await openRun(req.quiz!.id, mode);
 	res.status(204).end();
 });
 

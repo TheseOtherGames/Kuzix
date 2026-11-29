@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0 - 2026-11-29
+- [feat] Out-loud mode: players in the room answer out loud, no phones needed
+- [feat] Choose phones or out loud when opening a quiz
+- [feat] Host console for out-loud games: answers, coming questions, scoreboard
+- [feat] Projector screen opened with a private link or QR code
+- [feat] Judge by tapping the answer given, or with Right / Wrong
+- [feat] Optional rebound: a fair random draw gives another player a try
+- [feat] Fix a past verdict, scores and ranks update and it is logged
+- [feat] Keyboard shortcuts on the out-loud console
+- [feat] Out-loud games in results, with an Out loud badge
+- [feat] Phone remote for the out-loud console, swap which device has the full console
+
 ## 0.8.1 - 2026-11-28
 - [feat] Drive a game from your phone as a remote
 - [feat] Switch which device shows the game board

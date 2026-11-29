@@ -1,4 +1,5 @@
 import type { RevealMode } from '../quiz/quiz.types';
+import type { SpokenDisplayState, SpokenHostState, SpokenJudging } from './spoken/spoken.types';
 
 export type GamePhase = 'lobby' | 'countdown' | 'question' | 'reveal' | 'end';
 
@@ -96,11 +97,28 @@ export type ClientMessage =
 	| { type: 'cancel-question' }
 	| { type: 'profile'; nickname: string; avatar: string }
 	| { type: 'kick'; playerId: number }
-	| { type: 'answer'; index: number };
+	| { type: 'answer'; index: number }
+	// Out-loud mode (see spoken/spoken.server.ts): greetings, then host console commands.
+	| { type: 'spoken-host'; quizUid: string; token: string }
+	| { type: 'spoken-display'; token: string }
+	| { type: 'add-player'; name: string; avatar: string }
+	| { type: 'rename-player'; playerId: number; name: string }
+	| { type: 'remove-player'; playerId: number }
+	| { type: 'move-player'; playerId: number; delta: 1 | -1 }
+	| { type: 'shuffle-players' }
+	| { type: 'spoken-settings'; judging: SpokenJudging; rebound: boolean; shuffle: boolean; rounds: number | null }
+	| { type: 'start' }
+	| { type: 'start-timer' }
+	| { type: 'judge'; answer?: number | null; correct?: boolean }
+	| { type: 'add-time'; seconds: number }
+	| { type: 'fix'; turn: number; rebound: boolean; answer?: number | null; correct?: boolean }
+	| { type: 'finish' };
 
 export type ServerMessage =
 	| { type: 'host-state'; state: HostState }
 	| { type: 'player-state'; state: PlayerState }
+	| { type: 'spoken-host-state'; state: SpokenHostState }
+	| { type: 'spoken-display-state'; state: SpokenDisplayState }
 	| { type: 'closed' }
 	| { type: 'kicked' }
 	| { type: 'error'; message: string };
