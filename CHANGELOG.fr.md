@@ -4,6 +4,7 @@
 - [feat] Mode à voix haute : option pour masquer les réponses à l'écran
 - [feat] Réordonner les réponses dans l'éditeur de quiz
 - [feat] L'éditeur de quiz demande avant d'abandonner vos modifications
+- [fix] La page ne défile plus derrière une popup ouverte
 - [style] Bouton d'abandon plus clair avec une infobulle dans l'éditeur de quiz
 
 ## 0.8.2 - 2026-11-30

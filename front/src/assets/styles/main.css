@@ -140,6 +140,18 @@ body {
 	min-height: 100%;
 }
 
+/* An open popup (BaseModal, lightbox) locks the page behind it, only the popup itself scrolls.
+   The gutter keeps the scrollbar's space so the page doesn't jump sideways on desktop. */
+html:has([aria-modal='true']),
+html:has([aria-modal='true']) body {
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
+html:has([aria-modal='true']) {
+	scrollbar-gutter: stable;
+}
+
 /* Game UI: no accidental highlighting on taps and double-clicks. Opt back in with .selectable. */
 body {
 	user-select: none;
