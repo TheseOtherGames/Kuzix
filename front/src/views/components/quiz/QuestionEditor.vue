@@ -28,6 +28,11 @@ const addAnswer = (): void => {
 const removeAnswer = (index: number): void => {
 	question.value.answers.splice(index, 1);
 };
+
+const moveAnswer = (index: number, offset: number): void => {
+	const [answer] = question.value.answers.splice(index, 1);
+	question.value.answers.splice(index + offset, 0, answer);
+};
 </script>
 
 <template>
@@ -90,6 +95,26 @@ const removeAnswer = (index: number): void => {
 				:class="{ right: answer.isCorrect }"
 				:style="{ '--answer-color': ANSWER_COLORS[answerIndex] }"
 			>
+				<div class="order">
+					<button
+						type="button"
+						:disabled="answerIndex === 0"
+						:title="t('q.moveUp')"
+						:aria-label="t('q.moveUp')"
+						@click="moveAnswer(answerIndex, -1)"
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+					</button>
+					<button
+						type="button"
+						:disabled="answerIndex === question.answers.length - 1"
+						:title="t('q.moveDown')"
+						:aria-label="t('q.moveDown')"
+						@click="moveAnswer(answerIndex, 1)"
+					>
+						<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+					</button>
+				</div>
 				<span class="symbol"><AppIcon :name="ANSWER_ICONS[answerIndex]" /></span>
 				<input v-model="answer.text" maxlength="120" required :placeholder="t('q.answerPh', { n: answerIndex + 1 })" />
 				<button
@@ -281,6 +306,45 @@ legend {
 		min-width: 0;
 		font-size: 0.85rem;
 	}
+}
+
+.order {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+}
+
+.order button {
+	display: grid;
+	place-items: center;
+	width: 1.6rem;
+	height: 1rem;
+	padding: 0;
+	border: none;
+	border-radius: var(--radius-sm);
+	background: none;
+	color: var(--on-color);
+	cursor: pointer;
+	transition: background 0.15s;
+}
+
+.order svg {
+	width: 1rem;
+	height: 1rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 3;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.order button:hover:not(:disabled) {
+	background: color-mix(in srgb, black 25%, transparent);
+}
+
+.order button:disabled {
+	opacity: 0.3;
+	cursor: not-allowed;
 }
 
 .remove {

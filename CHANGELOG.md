@@ -2,6 +2,7 @@
 
 ## 0.8.3 - 2026-11-30
 - [feat] Out loud mode: option to hide the answers on screen
+- [feat] Reorder answers in the quiz editor
 
 ## 0.8.2 - 2026-11-30
 - [feat] Seasonal decorations: Christmas, Valentine's, April fools, beach, school, Halloween
