@@ -40,8 +40,8 @@ const quiz = ref<QuizDraft>({
 const savedState = ref(JSON.stringify(quiz.value));
 const dirty = computed(() => JSON.stringify(quiz.value) !== savedState.value);
 const pendingLeave = ref<RouteLocationNormalized | null>(null);
-// Where to go after a successful save ("Save and leave" target, else the dashboard).
-let afterSave = '/dashboard';
+// Where to go after a successful save: the "Save and leave" target, else stay in the editor.
+let afterSave: string | null = null;
 
 const undo = (): void => {
 	quiz.value = JSON.parse(savedState.value);
@@ -142,7 +142,7 @@ const save = async (confirmed = false): Promise<void> => {
 	const missing = problems.findIndex(Boolean);
 	if (missing !== -1) {
 		toast.error(t(problems[missing] as MessageKey, { n: missing + 1 }));
-		afterSave = '/dashboard';
+		afterSave = null;
 
 		return;
 	}
@@ -154,16 +154,22 @@ const save = async (confirmed = false): Promise<void> => {
 	warning.value = false;
 	saving.value = true;
 	try {
+		let createdUid: string | null = null;
 		if (quizId) {
 			await api(`/quizzes/${quizId}`, 'PUT', quiz.value);
 		} else {
-			await api('/quizzes', 'POST', quiz.value);
+			createdUid = (await api<{ uid: string }>('/quizzes', 'POST', quiz.value)).uid;
 		}
 		savedState.value = JSON.stringify(quiz.value);
 		toast.success(t('editor.saved'));
-		router.push(afterSave);
+		if (afterSave) {
+			router.push(afterSave);
+		} else if (createdUid) {
+			// A new quiz moves to its edit URL so the next save updates it instead of creating another.
+			router.replace(`/quizzes/${createdUid}/edit`);
+		}
 	} catch (error) {
-		afterSave = '/dashboard';
+		afterSave = null;
 		toast.error((error as Error).message);
 	} finally {
 		saving.value = false;
@@ -172,7 +178,7 @@ const save = async (confirmed = false): Promise<void> => {
 
 const cancelWarning = (): void => {
 	warning.value = false;
-	afterSave = '/dashboard';
+	afterSave = null;
 };
 </script>
 

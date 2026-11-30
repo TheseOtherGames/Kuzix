@@ -6,6 +6,7 @@
 - [feat] L'éditeur de quiz demande avant d'abandonner vos modifications
 - [feat] Questions à curseur : deviner un nombre, exact ou intervalle
 - [feat] Le prompt IA peut aussi écrire des questions à curseur
+- [feat] Enregistrer un quiz vous garde dans l'éditeur
 - [fix] La page ne défile plus derrière une popup ouverte
 - [style] Bouton d'abandon plus clair avec une infobulle dans l'éditeur de quiz
 - [refactor] Bases pour ajouter facilement de nouveaux types de questions
