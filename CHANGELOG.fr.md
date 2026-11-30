@@ -3,6 +3,8 @@
 ## 0.8.3 - 2026-11-30
 - [feat] Mode à voix haute : option pour masquer les réponses à l'écran
 - [feat] Réordonner les réponses dans l'éditeur de quiz
+- [feat] L'éditeur de quiz demande avant d'abandonner vos modifications
+- [style] Bouton d'abandon plus clair avec une infobulle dans l'éditeur de quiz
 
 ## 0.8.2 - 2026-11-30
 - [feat] Décor de saison : Noël, Saint-Valentin, poisson d'avril, plage, rentrée, Halloween

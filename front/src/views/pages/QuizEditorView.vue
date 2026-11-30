@@ -21,6 +21,7 @@ const saving = ref(false);
 const hasAnswers = ref(false);
 const warning = ref(false);
 const removing = ref<number | null>(null);
+const confirmingUndo = ref(false);
 const questionsList = ref<HTMLElement | null>(null);
 
 const newQuestion = (): QuestionDraft => ({
@@ -182,7 +183,7 @@ const cancelWarning = (): void => {
 				:saving="saving"
 				:can-add="quiz.questions.length < (auth.user?.limits.maxQuestions ?? 0)"
 				@add="addQuestion"
-				@undo="undo"
+				@undo="confirmingUndo = true"
 			/>
 		</aside>
 
@@ -206,6 +207,10 @@ const cancelWarning = (): void => {
 			<p>{{ t('editor.deleteQText', { n: (removing ?? 0) + 1, text: quiz.questions[removing ?? 0]?.text || '…' }) }}</p>
 		</ConfirmModal>
 
+		<ConfirmModal :open="confirmingUndo" :title="t('editor.undoTitle')" :confirm-label="t('editor.undoConfirm')" @close="confirmingUndo = false" @confirm="undo(); confirmingUndo = false">
+			<p>{{ t('editor.undoText') }}</p>
+		</ConfirmModal>
+
 		<LeaveModal :open="pendingLeave !== null" :text="t('editor.leaveText')" :saving="saving" @stay="pendingLeave = null" @discard="leave(false)" @save="leave(true)" />
 
 		<ConfirmModal :open="warning" :title="t('editor.warnTitle')" :confirm-label="t('editor.saveAnyway')" :loading="saving" @close="cancelWarning" @confirm="save(true)">
@@ -226,6 +231,8 @@ const cancelWarning = (): void => {
 .panel {
 	position: sticky;
 	top: calc(var(--header-height) + 1rem);
+	/* Above the question cards, so tooltips from the panel are not hidden behind them. */
+	z-index: 1;
 	display: flex;
 	flex-direction: column;
 	gap: 1rem;

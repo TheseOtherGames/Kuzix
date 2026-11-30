@@ -14,7 +14,7 @@ const emit = defineEmits<{ add: []; undo: [] }>();
 		<div v-if="dirty" class="unsaved" role="status">
 			<span class="unsaved-icon"><AppIcon name="pencil" /></span>
 			<strong>{{ t('pf.unsaved') }}</strong>
-			<BaseButton variant="ghost" size="sm" :disabled="saving" :title="t('pf.undo')" @click="emit('undo')"><AppIcon name="undo" /></BaseButton>
+			<BaseButton variant="ghost" size="sm" :disabled="saving" :data-tip="t('editor.undo')" :aria-label="t('editor.undo')" @click="emit('undo')"><AppIcon name="revert" /></BaseButton>
 		</div>
 		<div class="row">
 			<BaseButton variant="ghost" to="/dashboard">{{ t('common.cancel') }}</BaseButton>
