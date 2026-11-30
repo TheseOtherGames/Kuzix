@@ -1,7 +1,8 @@
 .vscode
 .code-workspace
 .idea
-.claude
+.claude/*
+!.claude/skills/
 node_modules
 front/dist
 data
