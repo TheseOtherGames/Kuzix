@@ -410,6 +410,7 @@ export const en = {
 	'host.showPodium': 'Show podium',
 	'host.share': 'Share link',
 	'host.copyCode': 'Copy code',
+	'host.joinCode': 'Code to join or rejoin',
 	'host.codeCopied': 'Code copied',
 	'host.pause': 'Pause the game',
 	'host.resume': 'Resume the game',

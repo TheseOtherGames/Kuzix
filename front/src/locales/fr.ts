@@ -412,6 +412,7 @@ export const fr: Record<MessageKey, string> = {
 	'host.showPodium': 'Voir le podium',
 	'host.share': 'Partager le lien',
 	'host.copyCode': 'Copier le code',
+	'host.joinCode': 'Code pour rejoindre la partie',
 	'host.codeCopied': 'Code copié',
 	'host.pause': 'Mettre en pause',
 	'host.resume': 'Reprendre la partie',

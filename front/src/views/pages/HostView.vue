@@ -3,12 +3,14 @@ import { t } from '@/i18n';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
+import BaseModal from '@/views/components/utils/modal/BaseModal.vue';
 import ConfirmModal from '@/views/components/utils/modal/ConfirmModal.vue';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import GameBar from '@/views/components/game/GameBar.vue';
 import MessageScreen from '@/views/components/game/MessageScreen.vue';
 import CountdownScreen from '@/views/components/game/CountdownScreen.vue';
 import HostLobby from '@/views/components/host/HostLobby.vue';
+import JoinPanel from '@/views/components/host/JoinPanel.vue';
 import QuestionBoard from '@/views/components/host/QuestionBoard.vue';
 import FinalRanking from '@/views/components/host/FinalRanking.vue';
 import HostSettingsModal from '@/views/components/host/HostSettingsModal.vue';
@@ -32,6 +34,7 @@ const cancelOpen = ref(false);
 const recodeOpen = ref(false);
 const playersOpen = ref(false);
 const remoteOpen = ref(false);
+const joinOpen = ref(false);
 const kickTarget = ref<PlayerPublic | null>(null);
 let pausedByPopup = false;
 
@@ -79,9 +82,9 @@ const kick = (): void => {
 	kickTarget.value = null;
 };
 
-// Settings, players, remote and the kick confirmation pause a running game while any of them is open,
+// Settings, players, remote, join and the kick confirmation pause a running game while any of them is open,
 // and resume it when the last one closes (only if they were what paused it).
-const pausingPopupOpen = computed(() => settingsOpen.value || playersOpen.value || remoteOpen.value || Boolean(kickTarget.value));
+const pausingPopupOpen = computed(() => settingsOpen.value || playersOpen.value || remoteOpen.value || joinOpen.value || Boolean(kickTarget.value));
 watch(pausingPopupOpen, (open) => {
 	if (open && state.value?.phase !== 'lobby' && !state.value?.paused) {
 		pausedByPopup = true;
@@ -120,6 +123,16 @@ const regenerateCode = async (): Promise<void> => {
 <template>
 	<div class="host">
 		<GameBar :title="state?.title ?? ''" back-to="/dashboard" :back-label="t('host.back')" back-icon="back">
+			<button
+				v-if="state?.code && state.phase !== 'lobby' && state.phase !== 'end'"
+				type="button"
+				class="chip join-code"
+				:data-tip="t('host.joinCode')"
+				:aria-label="`${t('host.joinCode')}: ${state.code}`"
+				@click="joinOpen = true"
+			>
+				<AppIcon name="link" /> {{ state.code }}
+			</button>
 			<span v-if="state?.question || state?.countdown" class="chip accent">
 				{{ (state.question ?? state.countdown)!.index + 1 }} / {{ state.questionsCount }}
 			</span>
@@ -231,6 +244,9 @@ const regenerateCode = async (): Promise<void> => {
 			@close="settingsOpen = false"
 			@change="sendSettings"
 		/>
+		<BaseModal :open="joinOpen && Boolean(state?.code)" wide :title="t('host.joinTitle')" @close="joinOpen = false">
+			<JoinPanel :title="state?.title ?? ''" :code="state?.code ?? ''" @recode="recodeOpen = true" />
+		</BaseModal>
 		<RemoteModal :open="remoteOpen" :remotes-count="state?.remotesCount ?? 0" @close="remoteOpen = false" />
 		<PlayersModal :open="playersOpen" :players="state?.players ?? []" @close="playersOpen = false" @kick="askKick" />
 
@@ -264,6 +280,25 @@ const regenerateCode = async (): Promise<void> => {
 
 .center {
 	margin: auto;
+}
+
+.join-code {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+	border: none;
+	color: var(--text);
+	font: inherit;
+	font-family: var(--font-mono);
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	cursor: pointer;
+	transition: background 0.15s, color 0.15s;
+}
+
+.join-code:hover {
+	background: var(--accent);
+	color: var(--on-accent);
 }
 
 .round.active {

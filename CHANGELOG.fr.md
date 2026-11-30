@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 0.8.4 - 2026-11-30
+- [feat] Code de la partie sur l'écran hôte pendant le jeu, ouvre le panneau pour rejoindre
+
 ## 0.8.3 - 2026-11-30
 - [feat] Mode à voix haute : option pour masquer les réponses à l'écran
 - [feat] Réordonner les réponses dans l'éditeur de quiz
