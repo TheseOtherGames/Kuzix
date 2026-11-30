@@ -6,6 +6,8 @@ import LeaveModal from '@/views/components/utils/modal/LeaveModal.vue';
 import QuestionEditor from '@/views/components/quiz/QuestionEditor.vue';
 import QuizSettingsCard from '@/views/components/quiz/QuizSettingsCard.vue';
 import EditorActions from '@/views/components/quiz/EditorActions.vue';
+import AppIcon from '@/views/components/utils/image/AppIcon.vue';
+import BaseButton from '@/views/components/utils/form/BaseButton.vue';
 import type { Quiz, QuizDraft, QuestionDraft } from '@/interfaces/Quiz/QuizInterface';
 import { api } from '@/utils/API';
 import { t } from '@/i18n';
@@ -131,6 +133,8 @@ const confirmRemove = (): void => {
 	removing.value = null;
 };
 
+const canAdd = computed(() => quiz.value.questions.length < (auth.user?.limits.maxQuestions ?? 0));
+
 const addQuestion = async (): Promise<void> => {
 	quiz.value.questions.push(newQuestion());
 	await nextTick();
@@ -189,7 +193,7 @@ const cancelWarning = (): void => {
 			<EditorActions
 				:dirty="dirty"
 				:saving="saving"
-				:can-add="quiz.questions.length < (auth.user?.limits.maxQuestions ?? 0)"
+				:can-add="canAdd"
 				@add="addQuestion"
 				@undo="confirmingUndo = true"
 			/>
@@ -209,6 +213,7 @@ const cancelWarning = (): void => {
 					@move="moveQuestion(index, $event)"
 				/>
 			</TransitionGroup>
+			<BaseButton class="add-end" variant="secondary" block :disabled="!canAdd" @click="addQuestion"><AppIcon name="plus" /> {{ t('editor.add') }}</BaseButton>
 		</div>
 
 		<ConfirmModal :open="removing !== null" :title="t('editor.deleteQTitle')" :confirm-label="t('editor.deleteQConfirm')" @close="removing = null" @confirm="confirmRemove">
@@ -251,6 +256,10 @@ const cancelWarning = (): void => {
 	display: flex;
 	flex-direction: column;
 	gap: 1.25rem;
+}
+
+.add-end {
+	margin-top: 1.25rem;
 }
 
 .reorder-move {
