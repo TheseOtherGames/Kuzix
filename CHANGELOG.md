@@ -9,6 +9,7 @@
 - [feat] Saving a quiz keeps you in the editor
 - [feat] Add question button at the end of the quiz editor list
 - [fix] Page no longer scrolls behind an open popup
+- [fix] Double-tapping slider +/- buttons no longer zooms on mobile
 - [style] Clearer discard button with a tooltip in the quiz editor
 - [refactor] Groundwork to add new question types easily
 

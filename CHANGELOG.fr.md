@@ -9,6 +9,7 @@
 - [feat] Enregistrer un quiz vous garde dans l'éditeur
 - [feat] Bouton d'ajout de question en bas de la liste de l'éditeur
 - [fix] La page ne défile plus derrière une popup ouverte
+- [fix] Toucher deux fois les boutons +/- du curseur ne zoome plus sur mobile
 - [style] Bouton d'abandon plus clair avec une infobulle dans l'éditeur de quiz
 - [refactor] Bases pour ajouter facilement de nouveaux types de questions
 

@@ -103,6 +103,8 @@ const fill = computed(() => `${((value.value - props.range.min) / (props.range.m
 	font-size: 1.6rem;
 	font-weight: 700;
 	cursor: pointer;
+	/* no double-tap zoom on fast repeated taps */
+	touch-action: manipulation;
 	box-shadow: 0 0.2rem 0 color-mix(in srgb, var(--surface) 55%, black);
 	transition: transform 0.12s, border-color 0.15s;
 }
