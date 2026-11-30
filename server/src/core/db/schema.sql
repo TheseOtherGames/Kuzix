@@ -107,6 +107,22 @@ CREATE TABLE IF NOT EXISTS questions (
 	difficulty INTEGER NOT NULL CHECK (difficulty BETWEEN 1 AND 5)
 );
 
+-- Question type. Adding one: extend this list, give it a settings table below if it needs one, and a kind in quiz/question.kinds.ts.
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'choice';
+ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_type_check;
+ALTER TABLE questions ADD CONSTRAINT questions_type_check CHECK (type IN ('choice', 'slider'));
+
+-- Slider question: players guess a value between min and max; right when it falls in [correct_min, correct_max] (equal = one exact value).
+CREATE TABLE IF NOT EXISTS question_sliders (
+	question_id INTEGER PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE,
+	min DOUBLE PRECISION NOT NULL,
+	max DOUBLE PRECISION NOT NULL,
+	step DOUBLE PRECISION NOT NULL CHECK (step > 0),
+	correct_min DOUBLE PRECISION NOT NULL,
+	correct_max DOUBLE PRECISION NOT NULL,
+	CHECK (min < max AND min <= correct_min AND correct_min <= correct_max AND correct_max <= max)
+);
+
 CREATE TABLE IF NOT EXISTS answers (
 	id SERIAL PRIMARY KEY,
 	question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
@@ -160,6 +176,14 @@ CREATE TABLE IF NOT EXISTS player_answers (
 
 -- NULL = the question was asked to this player but they gave no answer (aloud mode, where each player only gets their turns).
 ALTER TABLE player_answers ALTER COLUMN answer_id DROP NOT NULL;
+
+-- Answer of a question type without answer rows (slider: the guessed value).
+ALTER TABLE player_answers ADD COLUMN IF NOT EXISTS value DOUBLE PRECISION;
+-- Set by the game when the answer is given, so stats never need to know how each question type is judged.
+ALTER TABLE player_answers ADD COLUMN IF NOT EXISTS is_correct BOOLEAN;
+UPDATE player_answers pa SET is_correct = coalesce((SELECT a.is_correct FROM answers a WHERE a.id = pa.answer_id), false) WHERE is_correct IS NULL;
+ALTER TABLE player_answers ALTER COLUMN is_correct SET DEFAULT false;
+ALTER TABLE player_answers ALTER COLUMN is_correct SET NOT NULL;
 
 -- Moderation history on the owner: one row per quiz warning or ban, kept when the quiz is cleared.
 CREATE TABLE IF NOT EXISTS user_notes (

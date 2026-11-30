@@ -4,8 +4,11 @@
 - [feat] Out loud mode: option to hide the answers on screen
 - [feat] Reorder answers in the quiz editor
 - [feat] Quiz editor asks before discarding your changes
+- [feat] Slider questions: players guess a number, exact or range
+- [feat] AI prompt can also write slider questions
 - [fix] Page no longer scrolls behind an open popup
 - [style] Clearer discard button with a tooltip in the quiz editor
+- [refactor] Groundwork to add new question types easily
 
 ## 0.8.2 - 2026-11-30
 - [feat] Seasonal decorations: Christmas, Valentine's, April fools, beach, school, Halloween

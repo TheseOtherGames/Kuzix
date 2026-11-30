@@ -6,7 +6,7 @@ import BaseButton from '@/views/components/utils/form/BaseButton.vue';
 import CountdownNumber from '@/views/components/game/CountdownNumber.vue';
 import TimerRing from '@/views/components/game/TimerRing.vue';
 import type { HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
-import { ANSWER_COLORS, ANSWER_ICONS } from '@/utils/Answers';
+import { kindOf } from '@/utils/QuestionKinds';
 import { t, tp } from '@/i18n';
 
 const props = defineProps<{
@@ -16,10 +16,10 @@ const props = defineProps<{
 	turn: PlayerPublic | null;
 }>();
 
-const emit = defineEmits<{ next: []; pause: []; cancel: []; showHere: []; judge: [index: number | null] }>();
+const emit = defineEmits<{ next: []; pause: []; cancel: []; showHere: []; judge: [value: number | null] }>();
 
 const answeredCount = computed(() => props.state.players.filter((player) => player.answered).length);
-const correct = computed(() => props.state.reveal?.correct ?? []);
+const kind = computed(() => (props.state.question ? kindOf(props.state.question.type) : null));
 const judging = computed(() => Boolean(props.turn) && props.state.phase === 'question' && !props.state.paused);
 </script>
 
@@ -53,24 +53,7 @@ const judging = computed(() => Boolean(props.turn) && props.state.phase === 'que
 				<p class="muted">{{ t('host.questionOf', { n: state.question.index + 1, total: state.questionsCount }) }}</p>
 				<p v-if="turn">{{ t('aloud.turnOf') }} <strong>{{ turn.nickname }}</strong></p>
 				<h2>{{ state.question.text }}</h2>
-				<ul class="answers">
-					<li
-						v-for="(answer, answerIndex) in state.question.answers"
-						:key="answerIndex"
-						:class="{ correct: correct.includes(answerIndex), dimmed: state.phase === 'reveal' && !correct.includes(answerIndex) }"
-						:style="{ '--answer-color': ANSWER_COLORS[answerIndex] }"
-					>
-						<button v-if="judging" type="button" class="pick" @click="emit('judge', answerIndex)">
-							<AppIcon :name="ANSWER_ICONS[answerIndex]" />
-							<span>{{ answer }}</span>
-						</button>
-						<template v-else>
-							<AppIcon :name="ANSWER_ICONS[answerIndex]" />
-							<span>{{ answer }}</span>
-							<strong v-if="state.reveal">{{ state.reveal.counts[answerIndex] }}</strong>
-						</template>
-					</li>
-				</ul>
+				<component :is="kind?.remote" :state="state" :question="state.question" :judging="judging" @judge="emit('judge', $event)" />
 				<template v-if="state.phase === 'question'">
 					<BaseButton v-if="judging" variant="ghost" block @click="emit('judge', null)">{{ t('common.noAnswer') }}</BaseButton>
 					<TimerRing :remaining-ms="state.question.remainingMs" :duration="state.question.timeLimit" :running="true" size="sm" />
@@ -152,7 +135,6 @@ const judging = computed(() => Boolean(props.turn) && props.state.phase === 'que
 	font-weight: 800;
 }
 
-.answers,
 .ranking {
 	display: flex;
 	flex-direction: column;
@@ -163,7 +145,6 @@ const judging = computed(() => Boolean(props.turn) && props.state.phase === 'que
 	list-style: none;
 }
 
-.answers li,
 .ranking li {
 	display: flex;
 	align-items: center;
@@ -174,57 +155,7 @@ const judging = computed(() => Boolean(props.turn) && props.state.phase === 'que
 	text-align: left;
 }
 
-.answers li {
-	border-left: 0.4rem solid var(--answer-color);
-	transition: opacity 0.2s;
-}
-
-.answers li span,
 .ranking li span {
 	flex: 1;
-}
-
-.pick {
-	display: flex;
-	flex: 1;
-	align-items: center;
-	gap: 0.6rem;
-	margin: -0.6rem -0.8rem;
-	padding: 0.6rem 0.8rem;
-	border: none;
-	background: none;
-	color: inherit;
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
-}
-
-/* Aloud mode: the host taps fast while listening, big targets with room between them limit mis-taps. */
-.answers:has(.pick) {
-	gap: 0.75rem;
-}
-
-.answers li:has(.pick) {
-	padding: 0;
-	font-size: 1.2rem;
-	font-weight: 700;
-}
-
-.answers li .pick {
-	min-height: 4.5rem;
-	margin: 0;
-	padding: 1rem 1.2rem;
-}
-
-.answers li:has(.pick:active) {
-	background: color-mix(in srgb, var(--answer-color) 30%, var(--surface-2));
-}
-
-.answers li.correct {
-	outline: 2px solid var(--success);
-}
-
-.answers li.dimmed {
-	opacity: 0.5;
 }
 </style>

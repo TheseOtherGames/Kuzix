@@ -1,19 +1,23 @@
 <script setup lang="ts">
-import AnswerGrid from '@/views/components/game/AnswerGrid.vue';
+import { computed } from 'vue';
 import TimerRing from '@/views/components/game/TimerRing.vue';
+import type { PlayerState } from '@/interfaces/Game/GameInterface';
+import { kindOf } from '@/utils/QuestionKinds';
 import { t } from '@/i18n';
 
-defineProps<{ count: number; remainingMs: number; timeLimit: number }>();
-const emit = defineEmits<{ answer: [index: number] }>();
+const props = defineProps<{ question: NonNullable<PlayerState['question']> }>();
+const emit = defineEmits<{ answer: [value: number] }>();
+
+const kind = computed(() => kindOf(props.question.type));
 </script>
 
 <template>
 	<section class="answering">
 		<div class="timer-row">
-			<TimerRing size="sm" :remaining-ms="remainingMs" :duration="timeLimit" running />
-			<span class="muted">{{ t('play.pick') }}</span>
+			<TimerRing size="sm" :remaining-ms="question.remainingMs" :duration="question.timeLimit" running />
+			<span class="muted">{{ t(kind.padHint) }}</span>
 		</div>
-		<AnswerGrid :count="count" @select="emit('answer', $event)" />
+		<component :is="kind.pad" :key="question.index" :question="question" @answer="emit('answer', $event)" />
 	</section>
 </template>
 

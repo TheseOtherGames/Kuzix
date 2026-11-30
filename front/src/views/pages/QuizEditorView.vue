@@ -11,8 +11,8 @@ import { api } from '@/utils/API';
 import { t } from '@/i18n';
 import { toast } from '@/utils/Toast';
 import { auth } from '@/utils/Auth';
-
-const DEFAULT_ANSWERS = 4;
+import { kindOf, QUESTION_KINDS } from '@/utils/QuestionKinds';
+import type { MessageKey } from '@/locales/en';
 
 const route = useRoute();
 const router = useRouter();
@@ -25,10 +25,11 @@ const confirmingUndo = ref(false);
 const questionsList = ref<HTMLElement | null>(null);
 
 const newQuestion = (): QuestionDraft => ({
+	type: 'choice',
 	text: '',
 	timeLimit: 20,
 	difficulty: 2,
-	answers: Array.from({ length: DEFAULT_ANSWERS }, (_, answerIndex) => ({ text: '', isCorrect: answerIndex === 0 })),
+	...QUESTION_KINDS.choice.create(),
 });
 
 const quiz = ref<QuizDraft>({
@@ -137,9 +138,10 @@ const addQuestion = async (): Promise<void> => {
 };
 
 const save = async (confirmed = false): Promise<void> => {
-	const missing = quiz.value.questions.findIndex((question) => !question.answers.some((answer) => answer.isCorrect));
+	const problems = quiz.value.questions.map((question) => kindOf(question.type).problem(question));
+	const missing = problems.findIndex(Boolean);
 	if (missing !== -1) {
-		toast.error(t('editor.missingCorrect', { n: missing + 1 }));
+		toast.error(t(problems[missing] as MessageKey, { n: missing + 1 }));
 		afterSave = '/dashboard';
 
 		return;

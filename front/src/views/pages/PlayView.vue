@@ -142,8 +142,9 @@ if (sessionStorage.getItem(tokenKey)) {
 
 onBeforeUnmount(leave);
 
-const answer = (index: number): void => {
-	socket?.send({ type: 'answer', index });
+// index = the answer index or the slider guess, depending on the question type.
+const answer = (value: number): void => {
+	socket?.send({ type: 'answer', index: value });
 };
 
 const saveScore = (path: '/login' | '/register'): void => {
@@ -193,9 +194,7 @@ const answered = computed(() => state.value?.myAnswer !== null && state.value?.m
 
 		<AnswerPad
 			v-else-if="phase === 'question' && state.question && !answered"
-			:count="state.question.answersCount"
-			:remaining-ms="state.question.remainingMs"
-			:time-limit="state.question.timeLimit"
+			:question="state.question"
 			@answer="answer"
 		/>
 

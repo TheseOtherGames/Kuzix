@@ -43,7 +43,8 @@ Admin routes (`/api/admin`, `requireAuth` + `requireAdmin` from `admin/admin.mid
 - Use `withTransaction(async (client) => ...)` for multi-statement writes. A failed statement aborts the whole transaction, so check for conflicts before inserting rather than catching a unique violation inside it.
 - Error messages are English. If you add one that reaches the UI, add its French text to `frServerErrors` in `front/src/locales/fr.ts` (see front-feature).
 - Pure logic that a test must import goes in its own module (like `scoring.ts`, `title.ts`): anything importing `core/db/pool` needs `DATABASE_URL`/`JWT_SECRET` and can't load under `npm test`.
-- `getPlayerAnswers` returns per question: answer, `isCorrect`, `points`, `maxPoints` (`difficulty × POINTS_PER_DIFFICULTY`), `timeMs`, `timeLimit`, `correctAnswer` (correct texts joined with ` / `).
+- Question types: see the conventions skill (`QUESTION_KINDS` in `quiz/question.kinds.ts`). `getQuiz` loads base rows then each kind's `load`; `insertQuestions` and `toPreview` delegate to the kind.
+- `getPlayerAnswers` returns per question: answer (choice text or slider guess), `isCorrect` (from `player_answers.is_correct`), `points`, `maxPoints` (`difficulty × POINTS_PER_DIFFICULTY`), `timeMs`, `timeLimit`, `correctAnswer` (correct texts joined with ` / `).
 - Detect a unique violation with `isUniqueViolation(error)` and turn it into a 409.
 - Authorization:
 	- Quiz routes use `requireQuizOwner`. It answers 404, never 403, so it doesn't reveal that a quiz exists.
@@ -53,7 +54,7 @@ Admin routes (`/api/admin`, `requireAuth` + `requireAdmin` from `admin/admin.mid
 
 ## Schema changes
 
-Edit `core/db/schema.sql` using only idempotent statements (`CREATE ... IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`). There is no migration tool. Keep it that way until a change can't be made idempotent.
+Edit `core/db/schema.sql` using only idempotent statements (`CREATE ... IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`; a CHECK whose list grows is dropped and re-added by name, like `questions_type_check`). There is no migration tool. Keep it that way until a change can't be made idempotent.
 
 ## Email confirmation (SMTP)
 

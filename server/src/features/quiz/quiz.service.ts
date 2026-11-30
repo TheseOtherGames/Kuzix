@@ -1,24 +1,19 @@
 import { randomInt } from 'node:crypto';
 import type pg from 'pg';
 import { pool, withTransaction } from '../../core/db/pool';
-import type { Answer, GameMode, PublicProfile, PublicQuiz, QuizPreview, Question, Quiz, QuizInput, QuizSummary, Run, RunAnswer } from './quiz.types';
+import type { GameMode, PublicProfile, PublicQuiz, QuizPreview, Question, Quiz, QuizInput, QuizSummary, Run, RunAnswer } from './quiz.types';
 import { assert, HttpError, isUniqueViolation } from '../../core/httpError';
 import { MAX_TITLE_LENGTH, uniqueTitle } from './title';
 import { findUserById } from '../user/user.service';
 import { readRole, roleColumns, type RoleRow } from '../user/roles';
+import { isQuestionType, isString, QUESTION_KINDS } from './question.kinds';
 
 const CODE_CHARS = '0123456789';
-export const MIN_ANSWERS = 2;
-export const MAX_ANSWERS = 6;
 export const MAX_COUNTDOWN = 10;
 const DEFAULT_COUNTDOWN = 3;
 
 const generateCode = (): string => {
 	return Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
-};
-
-const isString = (value: unknown, max: number): value is string => {
-	return typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 };
 
 const isIntBetween = (value: unknown, min: number, max: number): value is number => {
@@ -38,20 +33,16 @@ export const parseQuizInput = (body: unknown, maxQuestions: number): QuizInput =
 		assert(question && isString(question.text, 300), `${label}: text is required (max 300 characters)`);
 		assert(isIntBetween(question.timeLimit, 5, 120), `${label}: time limit must be 5 to 120 seconds`);
 		assert(isIntBetween(question.difficulty, 1, 5), `${label}: difficulty must be 1 to 5`);
-		assert(
-			Array.isArray(question.answers) && question.answers.length >= MIN_ANSWERS && question.answers.length <= MAX_ANSWERS,
-			`${label}: ${MIN_ANSWERS} to ${MAX_ANSWERS} answers required`,
-		);
-		question.answers.forEach((answer) => {
-			assert(answer && isString(answer.text, 120), `${label}: every answer needs a text (max 120 characters)`);
-		});
-		assert(question.answers.some((answer) => answer.isCorrect === true), `${label}: at least one answer must be correct`);
+		// Missing in files exported before question types existed: they were all multiple choice.
+		const type = question.type ?? 'choice';
+		assert(isQuestionType(type), `${label}: unknown question type`);
 
 		return {
+			type,
 			text: question.text.trim(),
 			timeLimit: question.timeLimit,
 			difficulty: question.difficulty,
-			answers: question.answers.map((answer) => ({ text: answer.text.trim(), isCorrect: answer.isCorrect === true })),
+			...QUESTION_KINDS[type].parse(question, label),
 		};
 	});
 
@@ -63,26 +54,17 @@ export const parseQuizInput = (body: unknown, maxQuestions: number): QuizInput =
 const insertQuestions = async (client: pg.PoolClient, quizId: number, input: QuizInput): Promise<void> => {
 	for (const [position, question] of input.questions.entries()) {
 		const { rows } = await client.query<{ id: number }>(
-			'INSERT INTO questions (quiz_id, position, text, time_limit, difficulty) VALUES ($1, $2, $3, $4, $5) RETURNING id',
+			'INSERT INTO questions (quiz_id, position, type, text, time_limit, difficulty) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
 			[
 				quizId,
 				position,
+				question.type,
 				question.text,
 				question.timeLimit,
 				question.difficulty,
 			],
 		);
-		for (const [answerPosition, answer] of question.answers.entries()) {
-			await client.query(
-				'INSERT INTO answers (question_id, position, text, is_correct) VALUES ($1, $2, $3, $4)',
-				[
-					rows[0].id,
-					answerPosition,
-					answer.text,
-					answer.isCorrect,
-				],
-			);
-		}
+		await QUESTION_KINDS[question.type].insert(client, rows[0].id, question);
 	}
 };
 
@@ -169,24 +151,15 @@ export const getQuiz = async (quizId: number, includeDeleted = false): Promise<Q
 		return null;
 	}
 	const questions = await pool.query<Omit<Question, 'answers'>>(
-		`SELECT id, text, time_limit AS "timeLimit", difficulty FROM questions WHERE quiz_id = $1 ORDER BY position`,
+		`SELECT id, type, text, time_limit AS "timeLimit", difficulty FROM questions WHERE quiz_id = $1 ORDER BY position`,
 		[quizId],
 	);
-	const answers = await pool.query<Answer & { questionId: number }>(
-		`SELECT a.id, a.question_id AS "questionId", a.text, a.is_correct AS "isCorrect"
-		FROM answers a JOIN questions q ON q.id = a.question_id
-		WHERE q.quiz_id = $1 ORDER BY a.position`,
-		[quizId],
-	);
+	// One query per kind for the whole quiz, then each question takes its own type's fields.
+	const fields = await Promise.all(Object.values(QUESTION_KINDS).map((kind) => kind.load(pool, quizId)));
 
 	return {
 		...rows[0],
-		questions: questions.rows.map((question) => ({
-			...question,
-			answers: answers.rows
-				.filter((answer) => answer.questionId === question.id)
-				.map(({ id, text, isCorrect }) => ({ id, text, isCorrect })),
-		})),
+		questions: questions.rows.map((question) => Object.assign({ ...question, answers: [] }, ...fields.map((byQuestion) => byQuestion.get(question.id)))),
 	};
 };
 
@@ -292,14 +265,12 @@ export const toPreview = async (quiz: Quiz, withCorrect: boolean): Promise<QuizP
 		uid: quiz.uid,
 		title: quiz.title,
 		owner: rows[0].owner,
-		questions: quiz.questions.map(({
-			text, timeLimit, difficulty, answers,
-		}) => ({
-			text,
-			timeLimit,
-			difficulty,
-			answers: answers.map((answer) => answer.text),
-			...(withCorrect && { correct: answers.flatMap((answer, index) => (answer.isCorrect ? [index] : [])) }),
+		questions: quiz.questions.map((question) => ({
+			type: question.type,
+			text: question.text,
+			timeLimit: question.timeLimit,
+			difficulty: question.difficulty,
+			...QUESTION_KINDS[question.type].preview(question, withCorrect),
 		})),
 	};
 };
@@ -473,7 +444,8 @@ export const listRuns = async (quizId: number): Promise<Run[]> => {
 
 	// Positions, not ids: the front matches them with the quiz it already loaded (editing a played quiz wipes its answers).
 	const answers = await pool.query<RunAnswer & { playerId: number }>(
-		`SELECT pa.player_id AS "playerId", qu.position AS question, a.position AS answer, pa.time_ms AS "timeMs", pa.points
+		`SELECT pa.player_id AS "playerId", qu.position AS question, a.position AS answer, pa.value, pa.is_correct AS "isCorrect",
+			pa.time_ms AS "timeMs", pa.points
 		FROM player_answers pa
 		JOIN questions qu ON qu.id = pa.question_id
 		LEFT JOIN answers a ON a.id = pa.answer_id

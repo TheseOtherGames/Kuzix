@@ -86,8 +86,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
 	justify-content: space-between;
 	gap: 1rem;
 	margin: -1.5rem -1.5rem 0;
-	padding: 1.5rem 1.5rem 0.75rem;
+	padding: 1.5rem 1.5rem 0.25rem;
 	background: var(--surface);
+}
+
+/* Room between the sticky header and the content: hover lifts, focus rings and 3D shadows of the first row
+   stay below the header instead of sliding under it. Same total gap as before (0.25 + 0.5rem). */
+.body {
+	padding-top: 0.5rem;
 }
 
 /* Same round button as the game bar, with the cross from its close pill. */

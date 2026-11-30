@@ -163,7 +163,7 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 		case 'judge': {
 			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			assert(session.game instanceof AloudGame, 'Players answer on their phones in this game', 409);
-			session.game.judge(Number.isInteger(message.index) ? message.index : null);
+			session.game.judge(typeof message.index === 'number' ? message.index : null);
 
 			return session;
 		}

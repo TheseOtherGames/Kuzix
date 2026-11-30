@@ -10,11 +10,26 @@ export interface AnswerDraft {
 	isCorrect: boolean;
 }
 
+// How a question is asked and judged (server: question.kinds.ts).
+export type QuestionType = 'choice' | 'slider';
+
+// Players guess a value in [min, max] (by step); right inside [correctMin, correctMax] (equal = one exact value).
+export interface SliderSettings {
+	min: number;
+	max: number;
+	step: number;
+	correctMin: number;
+	correctMax: number;
+}
+
+// answers is empty for types without answers (slider); slider is set on slider questions only.
 export interface QuestionDraft {
+	type: QuestionType;
 	text: string;
 	timeLimit: number;
 	difficulty: number;
 	answers: AnswerDraft[];
+	slider?: SliderSettings;
 }
 
 export interface QuizDraft {
@@ -61,7 +76,18 @@ export interface QuizPreview {
 	uid: string;
 	title: string;
 	owner: string;
-	questions: { text: string; timeLimit: number; difficulty: number; answers: string[]; correct?: number[] }[];
+	questions: QuestionPreview[];
+}
+
+export interface QuestionPreview {
+	type: QuestionType;
+	text: string;
+	timeLimit: number;
+	difficulty: number;
+	answers: string[];
+	correct?: number[];
+	// The correct range (correctMin/correctMax) only comes for admins, like `correct`.
+	slider?: Partial<SliderSettings>;
 }
 
 export interface PublicQuiz {
@@ -104,8 +130,11 @@ export interface RunPlayer {
 // One answer given by a player; question and answer are 0-based positions in the quiz.
 export interface RunAnswer {
 	question: number;
-	// null = asked but not answered (aloud turns).
+	// Position of the chosen answer; null = asked but not answered (aloud turns), or a type without answers.
 	answer: number | null;
+	// Slider guess.
+	value: number | null;
+	isCorrect: boolean;
 	timeMs: number;
 	points: number;
 }

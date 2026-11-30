@@ -176,11 +176,10 @@ export const getStats = async (userId: number): Promise<UserStats> => {
 			(SELECT coalesce(sum(score), 0)::int FROM players WHERE user_id = $1) AS "totalScore",
 			(SELECT min(rank) FROM players WHERE user_id = $1) AS "bestRank",
 			count(pa.*)::int AS answered,
-			count(pa.*) FILTER (WHERE a.is_correct)::int AS correct
+			count(pa.*) FILTER (WHERE pa.is_correct)::int AS correct
 		FROM players p
 		JOIN player_answers pa ON pa.player_id = p.id
-		JOIN answers a ON a.id = pa.answer_id
-		WHERE p.user_id = $1`,
+		WHERE p.user_id = $1 AND (pa.answer_id IS NOT NULL OR pa.value IS NOT NULL)`,
 		[userId],
 	);
 
@@ -188,18 +187,22 @@ export const getStats = async (userId: number): Promise<UserStats> => {
 };
 
 // Includes unanswered questions of the run's quiz so the player sees what they missed.
+// Texts per question type: choice from answers, slider from the guessed value and its correct range (a new type adds its own coalesce branch).
 export const getPlayerAnswers = async (playerId: number): Promise<PlayerAnswerDetail[]> => {
 	const { rows } = await pool.query<PlayerAnswerDetail>(
-		`SELECT qu.text AS question, a.text AS answer, coalesce(a.is_correct, false) AS "isCorrect",
+		`SELECT qu.text AS question, coalesce(a.text, pa.value::text) AS answer, coalesce(pa.is_correct, false) AS "isCorrect",
 			coalesce(pa.points, 0) AS points, pa.time_ms AS "timeMs",
 			qu.time_limit AS "timeLimit", qu.difficulty * $2 AS "maxPoints",
-			(SELECT string_agg(ca.text, ' / ' ORDER BY ca.position) FROM answers ca
-				WHERE ca.question_id = qu.id AND ca.is_correct) AS "correctAnswer"
+			coalesce(
+				(SELECT string_agg(ca.text, ' / ' ORDER BY ca.position) FROM answers ca WHERE ca.question_id = qu.id AND ca.is_correct),
+				CASE WHEN s.correct_min = s.correct_max THEN s.correct_min::text ELSE s.correct_min || ' - ' || s.correct_max END
+			) AS "correctAnswer"
 		FROM players p
 		JOIN runs r ON r.id = p.run_id
 		JOIN questions qu ON qu.quiz_id = r.quiz_id
 		LEFT JOIN player_answers pa ON pa.player_id = p.id AND pa.question_id = qu.id
 		LEFT JOIN answers a ON a.id = pa.answer_id
+		LEFT JOIN question_sliders s ON s.question_id = qu.id
 		WHERE p.id = $1
 		ORDER BY qu.position`,
 		[playerId, POINTS_PER_DIFFICULTY],

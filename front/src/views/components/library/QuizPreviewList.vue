@@ -5,7 +5,8 @@ import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import DifficultyStars from '@/views/components/game/DifficultyStars.vue';
 import type { QuizPreview } from '@/interfaces/Quiz/QuizInterface';
 import type { MessageKey } from '@/locales/en';
-import { ANSWER_COLORS, ANSWER_ICONS } from '@/utils/Answers';
+import { ANSWER_COLORS } from '@/utils/Answers';
+import { kindOf } from '@/utils/QuestionKinds';
 import { api } from '@/utils/API';
 import { t, tp } from '@/i18n';
 
@@ -46,14 +47,9 @@ const minutes = computed(() => Math.max(1, Math.round((preview.value?.questions.
 				<p class="q-meta">
 					<span class="pill"><DifficultyStars :difficulty="question.difficulty" /> {{ t(`q.level.${question.difficulty}` as MessageKey) }}</span>
 					<span class="pill">{{ t('report.seconds', { n: question.timeLimit }) }}</span>
+					<span class="pill"><AppIcon :name="kindOf(question.type).icon" /> {{ t(kindOf(question.type).label) }}</span>
 				</p>
-				<ul class="answers selectable">
-					<li v-for="(answer, answerIndex) in question.answers" :key="answerIndex" :class="{ correct: question.correct?.includes(answerIndex) }" :style="{ '--answer-color': ANSWER_COLORS[answerIndex] }">
-						<span class="symbol"><AppIcon :name="ANSWER_ICONS[answerIndex]" /></span>
-						<span class="answer-text">{{ answer }}</span>
-						<AppIcon v-if="question.correct?.includes(answerIndex)" class="ok" name="check" />
-					</li>
-				</ul>
+				<component :is="kindOf(question.type).preview" :question="question" />
 			</li>
 		</ol>
 	</div>
@@ -154,51 +150,6 @@ const minutes = computed(() => Math.max(1, Math.round((preview.value?.questions.
 	color: var(--text-muted);
 	font-size: 0.8rem;
 	white-space: nowrap;
-}
-
-.answers {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-	gap: 0.5rem;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.answers li {
-	display: flex;
-	align-items: center;
-	gap: 0.55rem;
-	padding: 0.45rem 0.6rem;
-	border: 1px solid color-mix(in srgb, var(--answer-color) 45%, var(--border));
-	border-radius: var(--radius-sm);
-	background: color-mix(in srgb, var(--answer-color) 10%, var(--surface));
-	font-size: 0.92rem;
-	overflow-wrap: anywhere;
-}
-
-.answers li.correct {
-	outline: 2px solid var(--btn-success);
-	outline-offset: 1px;
-	font-weight: 600;
-}
-
-.symbol {
-	flex-shrink: 0;
-	display: grid;
-	place-items: center;
-	width: 1.7rem;
-	height: 1.7rem;
-	border-radius: 0.5rem;
-	background: var(--answer-color);
-	color: var(--on-color);
-	box-shadow: 0 0.12rem 0 color-mix(in srgb, var(--answer-color) 55%, black);
-}
-
-.ok {
-	flex-shrink: 0;
-	margin-left: auto;
-	color: var(--success);
 }
 
 @keyframes pop {

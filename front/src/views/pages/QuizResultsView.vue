@@ -18,6 +18,7 @@ import type { AnswerMark, PlayerRow, QuestionStat, SessionSummary, StatTile } fr
 import type { MessageKey } from '@/locales/en';
 import { api } from '@/utils/API';
 import { POINTS_PER_DIFFICULTY } from '@/utils/Answers';
+import { kindOf } from '@/utils/QuestionKinds';
 import { downloadCsv, slugify } from '@/utils/Download';
 import { locale, t } from '@/i18n';
 import { toast } from '@/utils/Toast';
@@ -45,20 +46,20 @@ const runOf = new Map<number, Run>();
 const percent = (part: number, total: number): string => (total ? `${Math.round((part / total) * 100)}%` : '–');
 const seconds = (totalMs: number, count: number): string => (count ? t('report.seconds', { n: (totalMs / count / 1000).toFixed(1) }) : '–');
 
-const isCorrect = (questionIndex: number, answerIndex: number | null): boolean => answerIndex !== null && Boolean(questions.value[questionIndex]?.answers[answerIndex]?.isCorrect);
-
-// Phones players get every question. Aloud players only get their turns, each saved as a row (answer null = no answer).
+// Phones players get every question. Aloud players only get their turns, each saved as a row (answer and value null = no answer).
+// Correctness comes judged from the server (`isCorrect`), whatever the question type.
 const isAloud = (player: RunPlayer): boolean => runOf.get(player.id)?.mode === 'aloud';
 const isAsked = (player: RunPlayer, questionIndex: number): boolean => !isAloud(player) || player.answers.some((entry) => entry.question === questionIndex);
 const askedCount = (player: RunPlayer): number => (isAloud(player) ? player.answers.length : questions.value.length);
-const givenOf = (player: RunPlayer): RunAnswer[] => player.answers.filter((entry) => entry.answer !== null);
+const isGiven = (entry: RunAnswer): boolean => entry.answer !== null || entry.value !== null;
+const givenOf = (player: RunPlayer): RunAnswer[] => player.answers.filter(isGiven);
 const timeOf = (player: RunPlayer): number => givenOf(player).reduce((sum, entry) => sum + entry.timeMs, 0);
 
 // Every player of the scope with their own totals, best score first.
 const players = computed((): PlayerRow[] => scopedRuns.value
 	.flatMap((run) => run.players)
 	.map((player) => {
-		const correct = player.answers.filter((entry) => isCorrect(entry.question, entry.answer)).length;
+		const correct = player.answers.filter((entry) => entry.isCorrect).length;
 		const byQuestion = questions.value.map((_, index) => player.answers.find((entry) => entry.question === index));
 
 		return {
@@ -67,7 +68,7 @@ const players = computed((): PlayerRow[] => scopedRuns.value
 			correct,
 			accuracy: percent(correct, askedCount(player)),
 			avgTime: seconds(timeOf(player), givenOf(player).length),
-			strip: byQuestion.map((entry, index): AnswerMark => (!entry || entry.answer === null ? 'none' : isCorrect(index, entry.answer) ? 'good' : 'bad')),
+			strip: byQuestion.map((entry): AnswerMark => (!entry || !isGiven(entry) ? 'none' : entry.isCorrect ? 'good' : 'bad')),
 		};
 	})
 	.sort((a, b) => b.player.score - a.player.score)
@@ -113,20 +114,17 @@ const overview = computed(() => {
 	return tiles.filter((tile) => !scope.value || tile.key !== 'sessions').map((tile) => ({ ...tile, label: t(`results.stat.${tile.key}` as MessageKey), info: t(`results.info.${tile.key}` as MessageKey) }));
 });
 
-// Per question: how many picked each answer, accuracy, time, skips.
+// Per question: accuracy, time, skips; what was answered goes to the type's stats component.
 const questionStats = computed((): QuestionStat[] => {
 	return questions.value.map((question, index) => {
 		const list = players.value.filter((row) => isAsked(row.player, index));
 		const given = list.flatMap((row) => givenOf(row.player).filter((entry) => entry.question === index));
-		const counts = question.answers.map((_, answerIndex) => given.filter((entry) => entry.answer === answerIndex).length);
-		const correctIndexes = question.answers.flatMap((answer, answerIndex) => (answer.isCorrect ? [answerIndex] : []));
-		const correct = given.filter((entry) => isCorrect(index, entry.answer)).length;
+		const correct = given.filter((entry) => entry.isCorrect).length;
 
 		return {
 			question,
 			index,
-			counts,
-			correctIndexes,
+			given,
 			accuracy: percent(correct, list.length),
 			avgTime: seconds(given.reduce((sum, entry) => sum + entry.timeMs, 0), given.length),
 			skipped: list.length - given.length,
@@ -191,7 +189,7 @@ const exportStats = (only?: Run): void => {
 		player.rank,
 		player.nickname,
 		player.score,
-		player.answers.filter((entry) => isCorrect(entry.question, entry.answer)).length,
+		player.answers.filter((entry) => entry.isCorrect).length,
 		givenOf(player).length ? (timeOf(player) / givenOf(player).length / 1000).toFixed(1) : '',
 	]));
 	const suffix = only ? sessionSuffix(only) : '';
@@ -215,7 +213,7 @@ const exportAnswers = (run: Run): void => {
 		...questions.value.map((question, index) => {
 			const entry = player.answers.find((answer) => answer.question === index);
 
-			return entry && entry.answer !== null ? question.answers[entry.answer]?.text ?? '' : t('common.noAnswer');
+			return entry && isGiven(entry) ? kindOf(question.type).answerText(question, entry) : t('common.noAnswer');
 		}),
 	]);
 	download(`answers${sessionSuffix(run)}`, [header, ...rows]);

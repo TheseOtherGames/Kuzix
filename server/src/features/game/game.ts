@@ -5,6 +5,7 @@ import type { GameMode, Quiz, RevealMode } from '../quiz/quiz.types';
 import { randomToken } from '../auth/auth.service';
 import { HttpError } from '../../core/httpError';
 import { closeRun } from '../quiz/quiz.service';
+import { type JudgedAnswer, QUESTION_KINDS } from '../quiz/question.kinds';
 import { computePoints, computeRanks } from './scoring';
 import { games } from './game.registry';
 
@@ -17,7 +18,8 @@ export interface GamePlayer {
 	avatar: string;
 	score: number;
 	ws: WebSocket | null;
-	answers: Map<number, { index: number; points: number }>;
+	// By question index. index = what was sent (choice: answer index, slider: guessed value).
+	answers: Map<number, { index: number; points: number; correct: boolean }>;
 }
 
 export const send = (ws: WebSocket | null, message: ServerMessage): void => {
@@ -231,32 +233,34 @@ export class Game {
 		if (!this.players.has(player.id) || this.paused || this.phase !== 'question' || player.answers.has(this.index)) {
 			return;
 		}
-		const answer = Number.isInteger(index) ? this.question.answers[index as number] : undefined;
-		if (!answer) {
+		const judged = typeof index === 'number' ? QUESTION_KINDS[this.question.type].judge(this.question, index) : null;
+		if (!judged) {
 			return;
 		}
-		const points = answer.isCorrect ? this.points(Date.now() - this.questionStartedAt) : 0;
-		player.answers.set(this.index, { index: index as number, points });
+		const points = judged.correct ? this.points(Date.now() - this.questionStartedAt) : 0;
+		player.answers.set(this.index, { index: index as number, points, correct: judged.correct });
 		player.score += points;
-		this.saveAnswer(player, answer.id, points);
+		this.saveAnswer(player, judged, points);
 		if (!this.closeQuestionIfAllAnswered()) {
 			this.sendHost();
 			this.sendPlayer(player);
 		}
 	}
 
-	// answerId null = asked but not answered.
-	protected saveAnswer(player: GamePlayer, answerId: number | null, points: number): void {
+	// answer null = asked but not answered.
+	protected saveAnswer(player: GamePlayer, answer: JudgedAnswer | null, points: number): void {
 		this.persist(
 			'save answer',
 			`WITH saved AS (
-				INSERT INTO player_answers (player_id, question_id, answer_id, time_ms, points) VALUES ($1, $2, $3, $4, $5)
+				INSERT INTO player_answers (player_id, question_id, answer_id, value, is_correct, time_ms, points) VALUES ($1, $2, $3, $4, $5, $6, $7)
 			)
-			UPDATE players SET score = score + $5 WHERE id = $1`,
+			UPDATE players SET score = score + $7 WHERE id = $1`,
 			[
 				player.id,
 				this.question.id,
-				answerId,
+				answer?.answerId ?? null,
+				answer?.value ?? null,
+				answer?.correct ?? false,
 				Date.now() - this.questionStartedAt,
 				points,
 			],
@@ -445,6 +449,7 @@ export class Game {
 	private hostState(ws: WebSocket): HostState {
 		const ranks = this.ranks();
 		const question = this.inQuestion() ? this.question : null;
+		const kind = question && QUESTION_KINDS[question.type];
 
 		return {
 			mode: this.mode,
@@ -475,18 +480,16 @@ export class Game {
 			turnPlayerId: this.phase === 'lobby' || this.phase === 'end' ? null : this.turnPlayer()?.id ?? null,
 			question: question && {
 				index: this.index,
+				type: question.type,
 				text: question.text,
 				timeLimit: question.timeLimit,
 				difficulty: question.difficulty,
-				answers: question.answers.map((answer) => answer.text),
+				...kind!.view(question),
 				remainingMs: this.remainingMs(),
 				cancelled: this.cancelled.has(this.index),
 			},
 			reveal: question && this.phase === 'reveal'
-				? {
-					correct: question.answers.flatMap((answer, answerIndex) => (answer.isCorrect ? [answerIndex] : [])),
-					counts: question.answers.map((_, answerIndex) => [...this.players.values()].filter((player) => player.answers.get(this.index)?.index === answerIndex).length),
-				}
+				? kind!.reveal(question, [...this.players.values()].flatMap((player) => player.answers.get(this.index)?.index ?? []))
 				: null,
 		};
 	}
@@ -495,6 +498,7 @@ export class Game {
 		const showScores = this.revealMode === 'question' || this.phase === 'end';
 		const question = this.inQuestion() ? this.question : null;
 		const myAnswer = question ? player.answers.get(this.index) : undefined;
+		const view = question && QUESTION_KINDS[question.type].view(question);
 
 		return {
 			phase: this.phase,
@@ -514,7 +518,9 @@ export class Game {
 			},
 			question: question && {
 				index: this.index,
-				answersCount: question.answers.length,
+				type: question.type,
+				answersCount: view!.answers.length,
+				slider: view!.slider,
 				timeLimit: question.timeLimit,
 				remainingMs: this.remainingMs(),
 				cancelled: this.cancelled.has(this.index),
@@ -522,7 +528,7 @@ export class Game {
 			myAnswer: myAnswer?.index ?? null,
 			ahead: showScores ? this.aheadOf(player) : null,
 			result: question && this.phase === 'reveal' && this.revealMode === 'question'
-				? { correct: Boolean(myAnswer && question.answers[myAnswer.index].isCorrect), points: myAnswer?.points ?? 0 }
+				? { correct: Boolean(myAnswer?.correct), points: myAnswer?.points ?? 0 }
 				: null,
 		};
 	}

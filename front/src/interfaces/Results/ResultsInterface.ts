@@ -1,4 +1,4 @@
-import type { QuestionDraft, Run, RunPlayer } from '@/interfaces/Quiz/QuizInterface';
+import type { QuestionDraft, Run, RunAnswer, RunPlayer } from '@/interfaces/Quiz/QuizInterface';
 
 export interface StatTile {
 	key: string;
@@ -32,8 +32,8 @@ export interface SessionSummary {
 export interface QuestionStat {
 	question: QuestionDraft;
 	index: number;
-	counts: number[];
-	correctIndexes: number[];
+	// The answers given to it (its type's stats component reads them).
+	given: RunAnswer[];
 	accuracy: string;
 	avgTime: string;
 	skipped: number;

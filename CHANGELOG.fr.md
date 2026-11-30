@@ -4,8 +4,11 @@
 - [feat] Mode à voix haute : option pour masquer les réponses à l'écran
 - [feat] Réordonner les réponses dans l'éditeur de quiz
 - [feat] L'éditeur de quiz demande avant d'abandonner vos modifications
+- [feat] Questions à curseur : deviner un nombre, exact ou intervalle
+- [feat] Le prompt IA peut aussi écrire des questions à curseur
 - [fix] La page ne défile plus derrière une popup ouverte
 - [style] Bouton d'abandon plus clair avec une infobulle dans l'éditeur de quiz
+- [refactor] Bases pour ajouter facilement de nouveaux types de questions
 
 ## 0.8.2 - 2026-11-30
 - [feat] Décor de saison : Noël, Saint-Valentin, poisson d'avril, plage, rentrée, Halloween

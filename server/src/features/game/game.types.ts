@@ -1,4 +1,4 @@
-import type { GameMode, RevealMode } from '../quiz/quiz.types';
+import type { GameMode, QuestionType, RevealMode, SliderSettings } from '../quiz/quiz.types';
 
 export type GamePhase = 'lobby' | 'countdown' | 'question' | 'reveal' | 'end';
 
@@ -7,6 +7,9 @@ export interface CountdownState {
 	index: number;
 	remainingMs: number;
 }
+
+// What players see of a slider while the question runs (the correct range comes with the reveal).
+export type SliderRange = Pick<SliderSettings, 'min' | 'max' | 'step'>;
 
 export interface PlayerPublic {
 	id: number;
@@ -30,6 +33,7 @@ export interface HostState {
 	hideAnswers: boolean;
 	countdown: CountdownState | null;
 	questionsCount: number;
+	/** Seats allowed by the owner's plan; null until known. */
 	maxPlayers: number | null;
 	/** This device shows the board; false = it is a remote (phone, second computer). */
 	isDisplay: boolean;
@@ -40,16 +44,26 @@ export interface HostState {
 	turnPlayerId: number | null;
 	question: {
 		index: number;
+		type: QuestionType;
 		text: string;
 		timeLimit: number;
 		difficulty: number;
+		/** Empty for types without answers (slider). */
 		answers: string[];
+		slider?: SliderRange;
 		remainingMs: number;
 		cancelled: boolean;
 	} | null;
 	reveal: {
+		/** Choice: indexes of the right answers and how many players picked each answer (empty for other types). */
 		correct: number[];
 		counts: number[];
+		/** Slider: the right range and every guess. */
+		slider?: {
+			correctMin: number;
+			correctMax: number;
+			guesses: number[];
+		};
 	} | null;
 }
 
@@ -71,11 +85,14 @@ export interface PlayerState {
 	};
 	question: {
 		index: number;
+		type: QuestionType;
 		answersCount: number;
+		slider?: SliderRange;
 		timeLimit: number;
 		remainingMs: number;
 		cancelled: boolean;
 	} | null;
+	/** Choice: the answer index; slider: the guessed value. */
 	myAnswer: number | null;
 	/** The closest player with a higher score, when scores are visible; null when leading. */
 	ahead: {
@@ -101,8 +118,10 @@ export type ClientMessage =
 	| { type: 'cancel-question' }
 	| { type: 'profile'; nickname: string; avatar: string }
 	| { type: 'kick'; playerId: number }
+	/** index = the answer index (choice) or the guessed value (slider). */
 	| { type: 'answer'; index: number }
 	| { type: 'add-player'; nickname: string; avatar: string }
+	/** Same meaning as `answer`; null = no answer. */
 	| { type: 'judge'; index: number | null };
 
 export type ServerMessage =

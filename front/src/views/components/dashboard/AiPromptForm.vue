@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import InfoTip from '@/views/components/utils/tooltip/InfoTip.vue';
 import UnitInput from '@/views/components/utils/form/UnitInput.vue';
 import type { MessageKey } from '@/locales/en';
 import { LOCALES, t } from '@/i18n';
 import { buildAiPrompt, type AiPromptOptions } from '@/utils/AiPrompt';
+import { QUESTION_KINDS, QUESTION_TYPES } from '@/utils/QuestionKinds';
+import type { QuestionType } from '@/interfaces/Quiz/QuizInterface';
 
 const props = defineProps<{
 	formId: string;
@@ -15,6 +18,17 @@ const emit = defineEmits<{ submit: [] }>();
 const ai = defineModel<AiPromptOptions>({ required: true });
 
 const prompt = computed(() => buildAiPrompt(ai.value, props.maxQuestions));
+const hasChoice = computed(() => ai.value.types.includes('choice'));
+
+// At least one type stays on: the last one can't be turned off.
+const toggleType = (type: QuestionType): void => {
+	const types = ai.value.types;
+	if (!types.includes(type)) {
+		ai.value.types = [...types, type];
+	} else if (types.length > 1) {
+		ai.value.types = types.filter((other) => other !== type);
+	}
+};
 </script>
 
 <template>
@@ -53,6 +67,23 @@ const prompt = computed(() => buildAiPrompt(ai.value, props.maxQuestions));
 		<fieldset class="group">
 			<legend>{{ t('dash.ai.groupFormat') }}</legend>
 			<div class="fields">
+				<div class="wide">
+					<span>{{ t('dash.ai.types') }}<InfoTip :text="t('dash.ai.typesInfo')" /></span>
+					<div class="types" role="group" :aria-label="t('dash.ai.types')">
+						<button
+							v-for="type in QUESTION_TYPES"
+							:key="type"
+							type="button"
+							class="type"
+							:aria-pressed="ai.types.includes(type)"
+							:data-tip="t(QUESTION_KINDS[type].hint)"
+							@click="toggleType(type)"
+						>
+							<AppIcon :name="QUESTION_KINDS[type].icon" /> {{ t(QUESTION_KINDS[type].label) }}
+							<AppIcon v-if="ai.types.includes(type)" class="tick" name="check" />
+						</button>
+					</div>
+				</div>
 				<label>
 					<span>{{ t('dash.ai.count') }}<InfoTip :text="t('dash.ai.countInfo')" /></span>
 					<input v-model.number="ai.count" type="number" min="1" :max="maxQuestions" step="1" inputmode="numeric" />
@@ -61,11 +92,11 @@ const prompt = computed(() => buildAiPrompt(ai.value, props.maxQuestions));
 					<span>{{ t('dash.ai.time') }}<InfoTip :text="t('dash.ai.timeInfo')" /></span>
 					<UnitInput v-model.number="ai.time" unit="s" min="5" max="120" />
 				</label>
-				<label>
+				<label v-if="hasChoice">
 					<span>{{ t('dash.ai.answers') }}<InfoTip :text="t('dash.ai.answersInfo')" /></span>
 					<input v-model.number="ai.answers" type="number" min="2" max="6" step="1" inputmode="numeric" />
 				</label>
-				<div class="range">
+				<div v-if="hasChoice" class="range">
 					<span>{{ t('dash.ai.correct') }}<InfoTip :text="t('dash.ai.correctInfo')" /></span>
 					<span class="range-inputs">
 						<input v-model.number="ai.correctMin" type="number" min="1" :max="ai.answers" step="1" inputmode="numeric" :aria-label="t('dash.ai.correctMin')" :placeholder="t('dash.ai.correctMin')" />
@@ -138,8 +169,46 @@ const prompt = computed(() => buildAiPrompt(ai.value, props.maxQuestions));
 	text-transform: uppercase;
 }
 
-.range {
+.range,
+.wide > span {
 	font-weight: 500;
+}
+
+.types {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-top: 0.3rem;
+}
+
+.type {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.35rem 0.8rem;
+	border: 2px solid var(--border);
+	border-radius: 999px;
+	background: var(--surface-2);
+	color: var(--text-muted);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+	transition: transform 0.15s, border-color 0.15s, background 0.15s, color 0.15s;
+}
+
+.type:hover {
+	border-color: var(--accent-line);
+	transform: translateY(-0.1rem);
+}
+
+.type[aria-pressed='true'] {
+	border-color: var(--accent-line);
+	background: color-mix(in srgb, var(--accent) 22%, var(--surface-2));
+	color: var(--text);
+}
+
+.tick {
+	color: var(--success);
 }
 
 .range-inputs {

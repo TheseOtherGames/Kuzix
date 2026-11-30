@@ -6,6 +6,7 @@ import type { Quiz } from '../quiz/quiz.types';
 
 const question = (id: number) => ({
 	id,
+	type: 'choice',
 	text: `Q${id}`,
 	timeLimit: 20,
 	difficulty: 2,
