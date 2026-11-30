@@ -141,14 +141,12 @@ body {
 }
 
 /* An open popup (BaseModal, lightbox) locks the page behind it, only the popup itself scrolls.
-   The gutter keeps the scrollbar's space so the page doesn't jump sideways on desktop. */
-html:has([aria-modal='true']),
-html:has([aria-modal='true']) body {
+   The gutter keeps the scrollbar's space so the page doesn't jump sideways on desktop.
+   Only html: its overflow goes to the viewport, while overflow on body would make body a scroll
+   container and snap sticky elements (quiz editor panel) back to the top of the page. */
+html:has([aria-modal='true']) {
 	overflow: hidden;
 	overscroll-behavior: none;
-}
-
-html:has([aria-modal='true']) {
 	scrollbar-gutter: stable;
 }
 
