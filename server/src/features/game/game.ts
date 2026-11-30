@@ -39,6 +39,7 @@ export class Game {
 	// Live copy: the host can change it mid-game without touching the (frozen) quiz.
 	revealMode: RevealMode;
 	countdownSeconds: number;
+	hideAnswers = false;
 	protected index = -1;
 	private countdownEndsAt = 0;
 	private pausedRemainingMs = 0;
@@ -329,9 +330,10 @@ export class Game {
 		this.broadcast();
 	}
 
-	setSettings(revealMode: RevealMode, countdownSeconds: number): void {
+	setSettings(revealMode: RevealMode, countdownSeconds: number, hideAnswers: boolean): void {
 		this.revealMode = revealMode;
 		this.countdownSeconds = countdownSeconds;
+		this.hideAnswers = hideAnswers;
 		this.broadcast();
 	}
 
@@ -452,6 +454,7 @@ export class Game {
 			title: this.quiz.title,
 			revealMode: this.revealMode,
 			countdownSeconds: this.countdownSeconds,
+			hideAnswers: this.hideAnswers,
 			countdown: this.countdownState(),
 			questionsCount: this.questionsCount,
 			maxPlayers: this.maxPlayers,

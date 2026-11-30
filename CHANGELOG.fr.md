@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 0.8.3 - 2026-11-30
+- [feat] Mode à voix haute : option pour masquer les réponses à l'écran
+
 ## 0.8.2 - 2026-11-30
 - [feat] Décor de saison : Noël, Saint-Valentin, poisson d'avril, plage, rentrée, Halloween
 - [feat] Réglages pour couper décorations et animations

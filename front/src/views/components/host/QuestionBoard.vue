@@ -21,17 +21,21 @@ const props = defineProps<{
 	turn: PlayerPublic | null;
 }>();
 
-const emit = defineEmits<{ next: []; cancel: []; judge: [index: number | null] }>();
+const emit = defineEmits<{ next: []; cancel: []; judge: [index: number | null]; remote: [] }>();
 
 const showReveal = computed(() => props.state.phase === 'reveal' && props.state.revealMode === 'question');
 const answeredCount = computed(() => props.state.players.filter((player) => player.answered).length);
 // Aloud: the host taps the answer the player said, so the tiles are live while the question runs.
 const judging = computed(() => Boolean(props.turn) && props.state.phase === 'question' && !props.state.paused);
+// Aloud "hide answers": the display never shows the answer tiles; the host judges from a remote.
+const hideTexts = computed(() => Boolean(props.turn) && props.state.hideAnswers);
 const given = computed(() => {
 	const index = props.state.reveal?.counts.findIndex((count) => count > 0) ?? -1;
 
 	return index < 0 ? null : index;
 });
+// Aloud reveal: the tile of the answer said stays on screen, whatever the reveal mode or "hide answers".
+const shownGiven = computed(() => (props.turn && props.state.phase === 'reveal' ? given.value : null));
 const right = computed(() => given.value !== null && Boolean(props.state.reveal?.correct.includes(given.value)));
 const verdict = computed(() => {
 	if (given.value === null) {
@@ -43,7 +47,7 @@ const verdict = computed(() => {
 </script>
 
 <template>
-	<section class="board">
+	<section class="board" :class="{ 'no-answers': hideTexts }">
 		<h1 class="question">
 			{{ question.text }}
 			<span v-if="question.cancelled" class="cancelled-badge"><AppIcon name="ban" /> {{ t('host.cancelledBadge') }}</span>
@@ -78,15 +82,23 @@ const verdict = computed(() => {
 		</div>
 
 		<AnswerGrid
+			v-if="!hideTexts || shownGiven !== null"
 			class="answers"
 			:count="question.answers.length"
 			:texts="question.answers"
-			:selected="turn && showReveal ? given : null"
+			:class="{ single: shownGiven !== null }"
+			:selected="shownGiven"
+			:only="shownGiven"
 			:correct="showReveal ? state.reveal?.correct : null"
 			:counts="showReveal && !turn ? state.reveal?.counts : null"
 			:disabled="!judging"
 			@select="emit('judge', $event)"
 		/>
+		<div v-else-if="state.phase === 'question' && !state.remotesCount" class="need-remote">
+			<AppIcon name="warning" />
+			<span>{{ t('aloud.needRemote') }}</span>
+			<BaseButton @click="emit('remote')"><AppIcon name="phone" /> {{ t('aloud.connectRemote') }}</BaseButton>
+		</div>
 	</section>
 </template>
 
@@ -110,6 +122,10 @@ const verdict = computed(() => {
 	line-height: 1.15;
 	text-align: center;
 	overflow-wrap: anywhere;
+}
+
+.no-answers .question {
+	margin-top: clamp(1rem, 8vh, 5rem);
 }
 
 .cancelled-badge {
@@ -186,6 +202,21 @@ const verdict = computed(() => {
 	text-align: center;
 }
 
+.need-remote {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 0.75rem 1rem;
+	padding: clamp(0.75rem, 2vh, 1.25rem) clamp(1rem, 3vw, 2rem);
+	border-radius: calc(var(--radius) * 1.5);
+	background: var(--surface);
+	box-shadow: var(--shadow);
+	font-size: clamp(1.1rem, 2vw, 1.6rem);
+	font-weight: 600;
+	text-align: center;
+}
+
 .side {
 	display: flex;
 	flex-direction: column;
@@ -199,6 +230,11 @@ const verdict = computed(() => {
 	--tile-min-height: clamp(3.5rem, 10vh, 7rem);
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: clamp(0.5rem, 1.5vh, 1rem) clamp(0.5rem, 1.5vw, 1rem);
+}
+
+.answers.single {
+	grid-template-columns: minmax(0, 40rem);
+	justify-content: center;
 }
 
 .answers :deep(.tile) {

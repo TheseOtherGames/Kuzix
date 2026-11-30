@@ -67,7 +67,7 @@ const togglePause = (): void => socket.send({ type: 'pause', paused: !state.valu
 const showHere = (): void => socket.send({ type: 'display' });
 const judge = (index: number | null): void => socket.send({ type: 'judge', index });
 const addPlayer = (nickname: string): void => socket.send({ type: 'add-player', nickname, avatar: randomBase() });
-const sendSettings = (settings: { revealMode: RevealMode; countdown: number }): void => socket.send({ type: 'settings', ...settings });
+const sendSettings = (settings: { revealMode: RevealMode; countdown: number; hideAnswers: boolean }): void => socket.send({ type: 'settings', ...settings });
 
 const askKick = (player: PlayerPublic): void => {
 	playersOpen.value = false;
@@ -217,6 +217,7 @@ const regenerateCode = async (): Promise<void> => {
 			@next="next"
 			@cancel="cancelOpen = true"
 			@judge="judge"
+			@remote="remoteOpen = true"
 		/>
 
 		<FinalRanking v-else-if="state.phase === 'end'" :players="state.players" />
@@ -226,6 +227,7 @@ const regenerateCode = async (): Promise<void> => {
 			:open="settingsOpen"
 			:reveal-mode="state.revealMode"
 			:countdown="state.countdownSeconds"
+			:hide-answers="state.mode === 'aloud' ? state.hideAnswers : null"
 			@close="settingsOpen = false"
 			@change="sendSettings"
 		/>

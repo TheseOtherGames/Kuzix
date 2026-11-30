@@ -8,6 +8,8 @@ const props = defineProps<{
 	correct?: number[] | null;
 	counts?: number[] | null;
 	disabled?: boolean;
+	/** Render only this tile (aloud reveal: the answer the player gave). */
+	only?: number | null;
 }>();
 
 const emit = defineEmits<{ select: [index: number] }>();
@@ -32,6 +34,7 @@ const stateOf = (index: number): AnswerTileState => {
 	<div class="grid" :class="{ 'symbols-only': !texts }">
 		<AnswerTile
 			v-for="index in count"
+			v-show="only === undefined || only === null || only === index - 1"
 			:key="index"
 			:index="index - 1"
 			:text="texts?.[index - 1]"

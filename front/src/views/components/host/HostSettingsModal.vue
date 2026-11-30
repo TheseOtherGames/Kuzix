@@ -9,13 +9,21 @@ const props = defineProps<{
 	open: boolean;
 	revealMode: RevealMode;
 	countdown: number;
+	/** Aloud mode only: null hides the option. */
+	hideAnswers: boolean | null;
 }>();
 
-const emit = defineEmits<{ close: []; change: [settings: { revealMode: RevealMode; countdown: number }] }>();
+type Settings = { revealMode: RevealMode; countdown: number; hideAnswers: boolean };
+
+const emit = defineEmits<{ close: []; change: [settings: Settings] }>();
 
 // Every change is sent straight away; the server echoes it back through the host state.
-const send = (change: { revealMode?: RevealMode; countdown?: number }): void => {
-	emit('change', { revealMode: change.revealMode ?? props.revealMode, countdown: change.countdown ?? props.countdown });
+const send = (change: Partial<Settings>): void => {
+	emit('change', {
+		revealMode: change.revealMode ?? props.revealMode,
+		countdown: change.countdown ?? props.countdown,
+		hideAnswers: change.hideAnswers ?? props.hideAnswers ?? false,
+	});
 };
 </script>
 
@@ -28,6 +36,10 @@ const send = (change: { revealMode?: RevealMode; countdown?: number }): void => 
 				@update:reveal-mode="send({ revealMode: $event })"
 				@update:countdown="send({ countdown: $event })"
 			/>
+			<label v-if="hideAnswers !== null" class="option">
+				<input type="checkbox" role="switch" :checked="hideAnswers" @change="send({ hideAnswers: ($event.target as HTMLInputElement).checked })" />
+				<span>{{ t('aloud.hideAnswers') }}<span class="muted sub">{{ t('aloud.hideAnswersHint') }}</span></span>
+			</label>
 		</div>
 		<p class="muted hint">{{ t('host.settingsHint') }}</p>
 		<template #actions>
@@ -45,6 +57,18 @@ const send = (change: { revealMode?: RevealMode; countdown?: number }): void => 
 
 .fields :deep(.with-unit) {
 	max-width: 10rem;
+}
+
+.option {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	cursor: pointer;
+}
+
+.sub {
+	display: block;
+	font-size: 0.85rem;
 }
 
 .hint {

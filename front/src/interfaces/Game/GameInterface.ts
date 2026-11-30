@@ -26,6 +26,8 @@ export interface HostState {
 	title: string;
 	revealMode: RevealMode;
 	countdownSeconds: number;
+	/** Aloud mode: the display hides the answers while the question runs (the remotes still show them). */
+	hideAnswers: boolean;
 	countdown: CountdownState | null;
 	questionsCount: number;
 	/** Seats allowed by the owner's plan; null until known. */
@@ -94,7 +96,7 @@ export type ClientMessage =
 	| { type: 'rejoin'; playerToken: string }
 	| { type: 'next' }
 	| { type: 'pause'; paused: boolean }
-	| { type: 'settings'; revealMode: RevealMode; countdown: number }
+	| { type: 'settings'; revealMode: RevealMode; countdown: number; hideAnswers: boolean }
 	| { type: 'display' }
 	| { type: 'stop' }
 	| { type: 'cancel-question' }

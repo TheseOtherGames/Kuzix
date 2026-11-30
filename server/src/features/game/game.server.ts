@@ -117,7 +117,8 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			assert(message.revealMode === 'question' || message.revealMode === 'end', 'Invalid reveal mode');
 			assert(Number.isInteger(message.countdown) && message.countdown >= 0 && message.countdown <= MAX_COUNTDOWN, 'Invalid countdown');
-			session.game.setSettings(message.revealMode, message.countdown);
+			assert(typeof message.hideAnswers === 'boolean', 'Invalid settings');
+			session.game.setSettings(message.revealMode, message.countdown, message.hideAnswers);
 
 			return session;
 		}
