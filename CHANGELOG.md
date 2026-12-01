@@ -5,6 +5,7 @@
 - [feat] Phone remote: game controls in a bottom dock
 - [fix] Phone remote top bar no longer overflows
 - [style] New landing page screenshots
+- [style] New social sharing image with the white logo
 
 ## 0.8.4 - 2026-11-30
 - [feat] Join code on the host screen during the game, opens the join panel

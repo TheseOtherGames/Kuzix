@@ -1,0 +1,90 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet" />
+<style>
+	* { box-sizing: border-box; margin: 0; }
+	body { width: 1200px; height: 630px; overflow: hidden; font-family: 'Fredoka', sans-serif; color: #f2f5fb;
+		background: radial-gradient(circle at 0% 20%, #3a2418 0, transparent 40%), radial-gradient(circle at 100% 100%, #16264a 0, transparent 50%), #10151f; position: relative; }
+	#pattern { position: absolute; inset: 0; }
+	#pattern img { position: absolute; width: 30px; height: 30px; opacity: 0.1; }
+	.left { position: absolute; left: 72px; top: 100px; width: 560px; }
+	.lockup { display: flex; align-items: center; font-size: 84px; font-weight: 700; letter-spacing: 0.02em; text-shadow: 0 4px 0 rgba(0, 0, 0, 0.3); }
+	.lockup svg { width: 112px; height: 112px; margin-right: 14px; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.3)); --logo-outline: #fff4ea; }
+	h1 { font-size: 54px; font-weight: 700; line-height: 1.15; margin-top: 36px; }
+	h1 span { color: #ffb800; }
+	p { font-size: 24px; color: #9ba7bf; margin-top: 18px; line-height: 1.4; }
+	.chips { display: flex; gap: 12px; margin-top: 26px; }
+	.chip { display: flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 99px; border: 1px solid rgba(255, 255, 255, 0.12); background: #1a2130; font-size: 20px; font-weight: 600; }
+	.chip img { width: 26px; height: 26px; }
+	.green { color: #1fc96f; }
+	.card { position: absolute; left: 672px; top: 62px; width: 466px; padding: 22px; border-radius: 26px; background: #1a2130; border: 2px solid rgba(255, 255, 255, 0.09);
+		box-shadow: 0 14px 0 #0b0f16, 0 20px 40px rgba(0, 0, 0, 0.4); transform: rotate(2deg); }
+	.bar { display: flex; align-items: center; gap: 10px; }
+	.code { display: flex; align-items: center; gap: 8px; background: #252e40; border-radius: 99px; padding: 6px 16px 6px 10px; font: 700 20px 'JetBrains Mono', monospace; color: #f2f5fb; letter-spacing: 0.06em; }
+	.code img { width: 26px; height: 26px; }
+	.count { background: #8a45f5; border-radius: 99px; padding: 6px 14px; font-size: 18px; font-weight: 700; }
+	.ring { margin-left: auto; width: 58px; height: 58px; }
+	.q { font-size: 28px; font-weight: 700; margin: 16px 0 16px; }
+	.answers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+	.a { display: flex; align-items: center; gap: 12px; height: 84px; padding: 0 16px; border-radius: 16px; font-size: 23px; font-weight: 700; color: #fff; box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25); }
+	.a img { width: 40px; height: 40px; }
+	.diff { display: inline-flex; gap: 8px; align-items: center; margin-top: 18px; background: #252e40; border-radius: 99px; padding: 6px 14px; font-size: 17px; font-weight: 600; }
+	.stars { color: #ffb800; letter-spacing: 2px; } .stars i { color: #4a5368; font-style: normal; }
+	.avatars { position: absolute; right: 56px; bottom: 26px; display: flex; gap: 2px; }
+	.avatars img { width: 82px; height: 82px; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.3)); }
+	.avatars img:nth-child(odd) { transform: translateY(-10px) rotate(-6deg); }
+	.avatars img:nth-child(even) { transform: rotate(5deg); }
+</style>
+</head>
+<body>
+<div id="pattern"></div>
+<div class="left">
+	<div class="lockup">
+		<svg viewBox="0 0 100 100">LOGO</svg>
+		<span style="color:#ff3d71">K</span><span style="color:#3d8bff">u</span><span style="color:#ffb800">z</span><span style="color:#1fc96f">i</span><span style="color:#9b5cff">x</span>
+	</div>
+	<h1>Quiz your friends,<br /><span>live!</span></h1>
+	<p>Host on the big screen. Everyone joins from<br />their phone with a game code.</p>
+	<div class="chips">
+		<span class="chip green">Free</span>
+		<span class="chip">No account to play</span>
+		<span class="chip"><img src="ICONS/phone.svg" />Phone remote</span>
+	</div>
+</div>
+<div class="card">
+	<div class="bar">
+		<span class="code"><img src="ICONS/link.svg" />627435</span>
+		<span class="count">3 / 12</span>
+		<svg class="ring" viewBox="0 0 60 60">
+			<circle cx="30" cy="30" r="25" fill="none" stroke="#252e40" stroke-width="7" />
+			<circle cx="30" cy="30" r="25" fill="none" stroke="#1fc96f" stroke-width="7" stroke-linecap="round" stroke-dasharray="157" stroke-dashoffset="40" transform="rotate(-90 30 30)" />
+			<text x="30" y="38" text-anchor="middle" font-family="Fredoka" font-weight="700" font-size="22" fill="#f2f5fb">14</text>
+		</svg>
+	</div>
+	<div class="q">Which planet is the hottest?</div>
+	<div class="answers">
+		<div class="a" style="background:#ff3d71"><img src="ICONS/shape-triangle.svg" />Mercury</div>
+		<div class="a" style="background:#3d8bff"><img src="ICONS/shape-diamond.svg" />Venus</div>
+		<div class="a" style="background:#ffb800"><img src="ICONS/shape-circle.svg" />Mars</div>
+		<div class="a" style="background:#1fc96f"><img src="ICONS/shape-square.svg" />Jupiter</div>
+	</div>
+	<span class="diff"><span class="stars">★★★<i>★★</i></span>Medium · 600 pts</span>
+</div>
+<div class="avatars">
+	<img src="PARTS/animals/fox.svg" /><img src="PARTS/creatures/robot.svg" /><img src="PARTS/animals/panda.svg" /><img src="PARTS/food/donut.svg" /><img src="PARTS/creatures/alien.svg" /><img src="PARTS/animals/unicorn.svg" />
+</div>
+<script>
+	const shapes = ['triangle', 'diamond', 'circle', 'square', 'star'];
+	const pattern = document.getElementById('pattern');
+	for (let y = 0; y < 8; y++) for (let x = 0; x < 15; x++) {
+		const img = document.createElement('img');
+		img.src = 'ICONS/shape-' + shapes[(x + y * 2) % 5] + '.svg';
+		img.style.left = x * 84 + (y % 2) * 42 + 10 + 'px';
+		img.style.top = y * 84 + 20 + 'px';
+		pattern.append(img);
+	}
+</script>
+</body>
+</html>
