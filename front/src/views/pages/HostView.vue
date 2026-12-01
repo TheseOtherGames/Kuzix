@@ -123,55 +123,57 @@ const regenerateCode = async (): Promise<void> => {
 <template>
 	<div class="host">
 		<GameBar :title="state?.title ?? ''" back-to="/dashboard" :back-label="t('host.back')" back-icon="back">
-			<button
-				v-if="state?.code && state.phase !== 'lobby' && state.phase !== 'end'"
-				type="button"
-				class="chip join-code"
-				:data-tip="t('host.joinCode')"
-				:aria-label="`${t('host.joinCode')}: ${state.code}`"
-				@click="joinOpen = true"
-			>
-				<AppIcon name="link" /> {{ state.code }}
-			</button>
-			<span v-if="state?.question || state?.countdown" class="chip accent">
-				{{ (state.question ?? state.countdown)!.index + 1 }} / {{ state.questionsCount }}
-			</span>
-			<template v-if="state && state.phase !== 'end'">
-				<button type="button" class="round" :data-tip="t('host.settings')" :aria-label="t('host.settings')" @click="settingsOpen = true"><AppIcon name="gear" /></button>
+			<!-- The remote has these in its bottom dock (RemoteControl): no room for them in a phone's bar. -->
+			<template v-if="state?.isDisplay">
 				<button
-					v-if="state.phase !== 'lobby' || state.paused"
+					v-if="state.code && state.phase !== 'lobby' && state.phase !== 'end'"
 					type="button"
-					class="round"
-					:class="{ active: state.paused }"
-					:data-tip="state.paused ? t('host.resume') : t('host.pause')"
-					:aria-label="state.paused ? t('host.resume') : t('host.pause')"
-					:aria-pressed="state.paused"
-					@click="togglePause"
+					class="chip join-code"
+					:data-tip="t('host.joinCode')"
+					:aria-label="`${t('host.joinCode')}: ${state.code}`"
+					@click="joinOpen = true"
 				>
-					<AppIcon :name="state.paused ? 'play' : 'pause'" />
+					<AppIcon name="link" /> {{ state.code }}
 				</button>
-				<button
-					v-if="state.phase !== 'lobby' && state.mode === 'phones'"
-					type="button"
-					class="round"
-					:data-tip="t('host.players')"
-					:aria-label="t('host.players')"
-					@click="playersOpen = true"
-				>
-					<AppIcon name="players" />
-				</button>
-				<button
-					v-if="state.isDisplay"
-					type="button"
-					class="round"
-					:class="{ active: state.remotesCount > 0 }"
-					:data-tip="t('remote.title')"
-					:aria-label="t('remote.title')"
-					@click="remoteOpen = true"
-				>
-					<AppIcon name="phone" />
-				</button>
-				<button type="button" class="round stop" :data-tip="t('host.stop')" :aria-label="t('host.stop')" @click="stopOpen = true"><AppIcon name="stop" /></button>
+				<span v-if="state.question || state.countdown" class="chip accent">
+					{{ (state.question ?? state.countdown)!.index + 1 }} / {{ state.questionsCount }}
+				</span>
+				<template v-if="state.phase !== 'end'">
+					<button type="button" class="round" :data-tip="t('host.settings')" :aria-label="t('host.settings')" @click="settingsOpen = true"><AppIcon name="gear" /></button>
+					<button
+						v-if="state.phase !== 'lobby' || state.paused"
+						type="button"
+						class="round"
+						:class="{ active: state.paused }"
+						:data-tip="state.paused ? t('host.resume') : t('host.pause')"
+						:aria-label="state.paused ? t('host.resume') : t('host.pause')"
+						:aria-pressed="state.paused"
+						@click="togglePause"
+					>
+						<AppIcon :name="state.paused ? 'play' : 'pause'" />
+					</button>
+					<button
+						v-if="state.phase !== 'lobby' && state.mode === 'phones'"
+						type="button"
+						class="round"
+						:data-tip="t('host.players')"
+						:aria-label="t('host.players')"
+						@click="playersOpen = true"
+					>
+						<AppIcon name="players" />
+					</button>
+					<button
+						type="button"
+						class="round"
+						:class="{ active: state.remotesCount > 0 }"
+						:data-tip="t('remote.title')"
+						:aria-label="t('remote.title')"
+						@click="remoteOpen = true"
+					>
+						<AppIcon name="phone" />
+					</button>
+					<button type="button" class="round stop" :data-tip="t('host.stop')" :aria-label="t('host.stop')" @click="stopOpen = true"><AppIcon name="stop" /></button>
+				</template>
 			</template>
 		</GameBar>
 
@@ -187,6 +189,10 @@ const regenerateCode = async (): Promise<void> => {
 			@cancel="cancelOpen = true"
 			@show-here="showHere"
 			@judge="judge"
+			@join="joinOpen = true"
+			@settings="settingsOpen = true"
+			@players="playersOpen = true"
+			@stop="stopOpen = true"
 		/>
 
 		<MessageScreen v-else-if="state.paused" icon="pause" :title="t('host.pausedTitle')" :text="t('host.pausedText')" badge projected>

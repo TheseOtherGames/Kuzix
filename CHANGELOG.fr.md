@@ -2,6 +2,9 @@
 
 ## 0.8.5 - 2026-12-01
 - [feat] Changez votre mot de passe depuis les paramètres du profil
+- [feat] Télécommande : commandes de la partie dans un dock en bas
+- [fix] La barre du haut de la télécommande ne déborde plus
+- [style] Nouvelles captures sur la page d'accueil
 
 ## 0.8.4 - 2026-11-30
 - [feat] Code de la partie sur l'écran hôte pendant le jeu, ouvre le panneau pour rejoindre
