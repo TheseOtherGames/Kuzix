@@ -5,6 +5,7 @@ import Notice from '@/views/components/utils/text/Notice.vue';
 import GameSettingsFields from '@/views/components/quiz/GameSettingsFields.vue';
 import type { QuizDraft } from '@/interfaces/Quiz/QuizInterface';
 import { t, tp } from '@/i18n';
+import { formatLimit } from '@/utils/Roles';
 
 defineProps<{
 	isNew: boolean;
@@ -23,7 +24,7 @@ const quiz = defineModel<QuizDraft>({ required: true });
 			<input v-model="quiz.title" maxlength="100" required :placeholder="t('editor.titlePh')" />
 		</label>
 		<GameSettingsFields v-model:reveal-mode="quiz.revealMode" v-model:countdown="quiz.countdown" />
-		<p class="muted count">{{ tp('editor.count', quiz.questions.length) }} / {{ maxQuestions }}</p>
+		<p class="muted count">{{ tp('editor.count', quiz.questions.length) }} / {{ formatLimit(maxQuestions) }}</p>
 		<Notice v-if="hasAnswers" class="notice">{{ t('editor.playedNotice') }}</Notice>
 	</BaseCard>
 </template>

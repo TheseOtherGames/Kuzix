@@ -24,12 +24,13 @@ import {assignNewCode,
 	setPublic,
 	updateQuiz} from './quiz.service';
 import { findUserById, getPlayerAnswers } from '../user/user.service';
+import { limitCap } from '../user/roles';
 import { abortGame, games } from '../game/game.registry';
 
 export const quizRouter = Router();
 
 const maxQuestions = async (userId: number): Promise<number> => {
-	return (await findUserById(userId))!.limits.maxQuestions;
+	return limitCap((await findUserById(userId))!.limits.maxQuestions);
 };
 
 // The library is readable without an account; copying needs one.

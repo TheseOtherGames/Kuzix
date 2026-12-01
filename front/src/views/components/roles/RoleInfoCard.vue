@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import type { PlanLimits, UserRole } from '@/interfaces/User/UserInterface';
 import type { MessageKey } from '@/locales/en';
-import { ADMIN_SECTIONS, ROLE_LIMIT_ICONS, ROLE_LIMITS } from '@/utils/Roles';
+import { ADMIN_SECTIONS, formatLimit, ROLE_LIMIT_ICONS, ROLE_LIMITS } from '@/utils/Roles';
 import { t } from '@/i18n';
 
 // role null = the baseline card: every account without a role, on the free plan.
@@ -38,8 +38,8 @@ const unchanged = computed(() => props.role && !limits.value.some((limit) => lim
 					<span class="bubble"><AppIcon :name="limit.icon" /></span>
 					<span class="label">{{ limit.label }}</span>
 					<span class="value">
-						<s v-if="limit.changed" class="old">{{ limit.base }}</s>
-						<strong>{{ limit.value }}</strong>
+						<s v-if="limit.changed" class="old">{{ formatLimit(limit.base) }}</s>
+						<strong>{{ formatLimit(limit.value) }}</strong>
 					</span>
 				</li>
 			</ul>

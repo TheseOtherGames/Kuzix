@@ -36,15 +36,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS users_email_lower ON users (lower(email));
 ALTER TABLE users ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
 
 -- Admin-made roles: a badge (name, icon, colour) shown on public pages. Each max_* overrides the same limit
--- of the holder's plan, NULL keeps the plan value (LIMIT_COLUMNS in server/src/features/user/roles.ts).
+-- of the holder's plan, NULL keeps the plan value, -1 means no limit (LIMIT_COLUMNS in server/src/features/user/roles.ts).
 CREATE TABLE IF NOT EXISTS roles (
 	id SERIAL PRIMARY KEY,
 	name TEXT NOT NULL UNIQUE,
 	icon TEXT NOT NULL,
 	color TEXT NOT NULL,
-	max_quizzes INTEGER CHECK (max_quizzes > 0),
-	max_questions INTEGER CHECK (max_questions > 0),
-	max_players INTEGER CHECK (max_players > 0),
+	max_quizzes INTEGER CHECK (max_quizzes > 0 OR max_quizzes = -1),
+	max_questions INTEGER CHECK (max_questions > 0 OR max_questions = -1),
+	max_players INTEGER CHECK (max_players > 0 OR max_players = -1),
 	-- Admin panel sections the role opens (ADMIN_COLUMNS in roles.ts). Roles and the admin flag stay full-admin only.
 	admin_overview BOOLEAN NOT NULL DEFAULT false,
 	admin_users BOOLEAN NOT NULL DEFAULT false,
@@ -53,6 +53,13 @@ CREATE TABLE IF NOT EXISTS roles (
 	admin_reports BOOLEAN NOT NULL DEFAULT false,
 	created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- -1 (no limit) allowed on tables made before it existed.
+ALTER TABLE roles DROP CONSTRAINT IF EXISTS roles_max_quizzes_check;
+ALTER TABLE roles ADD CONSTRAINT roles_max_quizzes_check CHECK (max_quizzes > 0 OR max_quizzes = -1);
+ALTER TABLE roles DROP CONSTRAINT IF EXISTS roles_max_questions_check;
+ALTER TABLE roles ADD CONSTRAINT roles_max_questions_check CHECK (max_questions > 0 OR max_questions = -1);
+ALTER TABLE roles DROP CONSTRAINT IF EXISTS roles_max_players_check;
+ALTER TABLE roles ADD CONSTRAINT roles_max_players_check CHECK (max_players > 0 OR max_players = -1);
 ALTER TABLE users ADD COLUMN IF NOT EXISTS role_id INTEGER REFERENCES roles(id) ON DELETE SET NULL;
 
 CREATE TABLE IF NOT EXISTS user_identities (

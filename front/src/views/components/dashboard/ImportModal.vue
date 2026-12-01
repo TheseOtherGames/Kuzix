@@ -10,12 +10,13 @@ import { t } from '@/i18n';
 import { auth } from '@/utils/Auth';
 import { copyText } from '@/utils/Clipboard';
 import { buildAiPrompt, defaultAiPromptOptions } from '@/utils/AiPrompt';
+import { limitCap } from '@/utils/Roles';
 
 defineProps<{ open: boolean }>();
 const emit = defineEmits<{ close: []; file: [file: File | undefined] }>();
 
 const ai = ref(defaultAiPromptOptions());
-const maxQuestions = (): number => auth.user?.limits.maxQuestions ?? 10;
+const maxQuestions = (): number => limitCap(auth.user?.limits.maxQuestions ?? 10);
 
 const copyPrompt = (): Promise<boolean> => copyText(buildAiPrompt(ai.value, maxQuestions()), t('dash.promptCopied'));
 </script>

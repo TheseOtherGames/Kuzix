@@ -10,6 +10,14 @@ export const ROLE_ICONS = Object.keys(import.meta.glob('@/shared/icons/*.svg'))
 	.map((path) => path.match(/([^/]+)\.svg$/)![1])
 	.filter((name) => name !== 'logo' && !name.startsWith('flag'));
 
+// Role limit value meaning "no limit" (UNLIMITED in server user/roles.ts).
+export const UNLIMITED = -1;
+
+// For comparisons: no limit never blocks.
+export const limitCap = (limit: number): number => (limit === UNLIMITED ? Infinity : limit);
+
+export const formatLimit = (limit: number): string => (limit === UNLIMITED ? '∞' : String(limit));
+
 export const ROLE_LIMIT_ICONS: Record<keyof PlanLimits, string> = {
 	maxQuizzes: 'folder',
 	maxQuestions: 'clipboard',
@@ -50,7 +58,11 @@ export interface RolePerk {
 export const rolePerks = (role: UserRole): RolePerk[] => [
 	...ROLE_LIMITS
 		.filter((key) => role.limits[key] !== undefined)
-		.map((key) => ({ key, icon: ROLE_LIMIT_ICONS[key], text: t(`roles.perk.${key}` as MessageKey, { n: role.limits[key]! }) })),
+		.map((key) => ({
+			key,
+			icon: ROLE_LIMIT_ICONS[key],
+			text: role.limits[key] === UNLIMITED ? t(`roles.perk.${key}Unlimited` as MessageKey) : t(`roles.perk.${key}` as MessageKey, { n: role.limits[key]! }),
+		})),
 	...(role.admin.length
 		? [{ key: 'admin', icon: 'crown', text: t('roles.perk.admin', { sections: ADMIN_SECTIONS.filter((page) => role.admin.includes(page.area)).map((page) => t(page.label)).join(', ') }) }]
 		: []),

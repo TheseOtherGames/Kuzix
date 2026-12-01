@@ -117,7 +117,8 @@ export class Game {
 		if (this.phase === 'end') {
 			throw new HttpError(409, 'This game is over');
 		}
-		this.maxPlayers = maxPlayers;
+		// No limit (Infinity) shows as null to the host: no seat counter.
+		this.maxPlayers = Number.isFinite(maxPlayers) ? maxPlayers : null;
 		if (this.players.size + this.joining >= maxPlayers) {
 			throw new HttpError(409, 'This game is full');
 		}

@@ -6,6 +6,7 @@
 - [feat] Brand kit: social image with usage tips
 - [feat] Brand kit: icons, avatars and tone of voice
 - [feat] Roles page: click any role badge to see every role
+- [feat] Roles can lift a limit entirely with -1
 - [fix] Phone remote top bar no longer overflows
 - [fix] Brand kit shows the 6-digit game code
 - [style] New landing page screenshots

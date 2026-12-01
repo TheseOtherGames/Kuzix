@@ -15,6 +15,7 @@ import { toast } from '@/utils/Toast';
 import { auth } from '@/utils/Auth';
 import { kindOf, QUESTION_KINDS } from '@/utils/QuestionKinds';
 import type { MessageKey } from '@/locales/en';
+import { limitCap } from '@/utils/Roles';
 
 const route = useRoute();
 const router = useRouter();
@@ -133,7 +134,7 @@ const confirmRemove = (): void => {
 	removing.value = null;
 };
 
-const canAdd = computed(() => quiz.value.questions.length < (auth.user?.limits.maxQuestions ?? 0));
+const canAdd = computed(() => quiz.value.questions.length < limitCap(auth.user?.limits.maxQuestions ?? 0));
 
 const addQuestion = async (): Promise<void> => {
 	quiz.value.questions.push(newQuestion());

@@ -8,7 +8,7 @@ import RoleBadge from '@/views/components/utils/badge/RoleBadge.vue';
 import type { AdminRole } from '@/interfaces/Admin/AdminInterface';
 import type { AdminSection, PlanLimits, UserRole } from '@/interfaces/User/UserInterface';
 import type { MessageKey } from '@/locales/en';
-import { ADMIN_SECTIONS, ROLE_ICONS, ROLE_LIMITS } from '@/utils/Roles';
+import { ADMIN_SECTIONS, ROLE_ICONS, ROLE_LIMITS, UNLIMITED } from '@/utils/Roles';
 import { api } from '@/utils/API';
 import { t } from '@/i18n';
 import { toast } from '@/utils/Toast';
@@ -90,7 +90,7 @@ const save = async (): Promise<void> => {
 				<div class="limits">
 					<label v-for="key in ROLE_LIMITS" :key="key" class="field">
 						<span>{{ t(`roles.limit.${key}` as MessageKey) }}</span>
-						<input v-model="limits[key]" type="number" min="1" :max="MAX_LIMIT" step="1" :placeholder="t('admin.roles.planValue')" />
+						<input v-model="limits[key]" type="number" :min="UNLIMITED" :max="MAX_LIMIT" step="1" :placeholder="t('admin.roles.planValue')" />
 					</label>
 				</div>
 			</fieldset>

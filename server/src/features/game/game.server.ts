@@ -8,6 +8,7 @@ import { createLimiter } from '../../core/rateLimit';
 import { findQuizIdByCode, findQuizIdByUid, getOpenRun, getQuiz, MAX_COUNTDOWN } from '../quiz/quiz.service';
 import { cleanAvatar, cleanUsername, findUserById } from '../user/user.service';
 import { PLANS } from '../user/plans';
+import { limitCap, UNLIMITED } from '../user/roles';
 import { Game, send, type GamePlayer } from './game';
 import { AloudGame } from './aloud.game';
 import { findPlayerByToken, games } from './game.registry';
@@ -76,7 +77,8 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 			assert(quiz && userId === quiz.ownerId, 'Quiz not found', 404);
 			const game = await loadGame(quiz);
 			assert(game, 'Open the quiz before hosting it', 409);
-			game.maxPlayers = (await findUserById(quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers;
+			const maxPlayers = (await findUserById(quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers;
+			game.maxPlayers = maxPlayers === UNLIMITED ? null : maxPlayers;
 			game.attachHost(ws);
 
 			return { game };
@@ -89,7 +91,7 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 			const userId = message.token ? verifyToken(String(message.token))?.userId ?? null : null;
 			assert(userId !== game.quiz.ownerId, 'You cannot join your own quiz, host it instead', 403);
 			// The owner's plan sets the seat count (read per join, so an upgrade applies to the open game).
-			const maxPlayers = (await findUserById(game.quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers;
+			const maxPlayers = limitCap((await findUserById(game.quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers);
 			const player = await game.addPlayer(ws, cleanUsername(message.nickname), cleanAvatar(message.avatar), userId, maxPlayers);
 
 			return { game, player };
@@ -155,7 +157,7 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 		case 'add-player': {
 			assert(session && !session.player && session.game.isHost(ws), 'Only the host can do that', 403);
 			assert(session.game instanceof AloudGame, 'Players join with the code in this game', 409);
-			const maxPlayers = (await findUserById(session.game.quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers;
+			const maxPlayers = limitCap((await findUserById(session.game.quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers);
 			await session.game.addGuest(cleanUsername(message.nickname), cleanAvatar(message.avatar), maxPlayers);
 
 			return session;

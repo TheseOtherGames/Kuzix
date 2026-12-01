@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adminAreasOf, cleanRoleInput, mergeLimits } from './roles';
+import { adminAreasOf, cleanRoleInput, limitCap, mergeLimits } from './roles';
 import { PLANS } from './plans';
 import type { UserRole } from './user.types';
 
@@ -31,6 +31,12 @@ test('cleanRoleInput keeps only known, valid limits and admin sections', () => {
 	assert.throws(() => cleanRoleInput({
 		name: 'Pro', icon: 'star', color: '#ffaa00', admin: 'users',
 	}));
+	assert.equal(cleanRoleInput({
+		name: 'Pro', icon: 'star', color: '#ffaa00', limits: { maxQuizzes: -1 },
+	}).limits.maxQuizzes, -1);
+	assert.throws(() => cleanRoleInput({
+		name: 'Pro', icon: 'star', color: '#ffaa00', limits: { maxQuizzes: -2 },
+	}));
 	assert.throws(() => cleanRoleInput({ name: 'Pro', icon: '<svg>', color: '#ffaa00' }));
 	assert.throws(() => cleanRoleInput({ name: '', icon: 'star', color: '#ffaa00' }));
 });
@@ -39,6 +45,11 @@ test('mergeLimits lets the role override the plan', () => {
 	assert.deepEqual(mergeLimits(PLANS.free, null), PLANS.free);
 	assert.equal(mergeLimits(PLANS.free, PARTNER).maxQuizzes, 50);
 	assert.equal(mergeLimits(PLANS.free, PARTNER).maxPlayers, PLANS.free.maxPlayers);
+});
+
+test('limitCap turns -1 into no limit', () => {
+	assert.equal(limitCap(-1), Infinity);
+	assert.equal(limitCap(30), 30);
 });
 
 test('adminAreasOf: roles never grant role management', () => {

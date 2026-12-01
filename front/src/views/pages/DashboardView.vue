@@ -19,6 +19,7 @@ import { downloadFile, slugify } from '@/utils/Download';
 import { t } from '@/i18n';
 import { toast } from '@/utils/Toast';
 import { auth } from '@/utils/Auth';
+import { formatLimit, limitCap } from '@/utils/Roles';
 
 const router = useRouter();
 const quizzes = ref<QuizSummary[]>([]);
@@ -31,7 +32,7 @@ const recoding = ref<QuizSummary | null>(null);
 const publishing = ref<QuizSummary | null>(null);
 const pulling = ref<QuizSummary | null>(null);
 const importing = ref(false);
-const atQuizLimit = computed(() => quizzes.value.length >= (auth.user?.limits.maxQuizzes ?? 0));
+const atQuizLimit = computed(() => quizzes.value.length >= limitCap(auth.user?.limits.maxQuizzes ?? 0));
 // The creator card only exists while one quiz is public, so the first publish makes it visible.
 const hasPublic = computed(() => quizzes.value.some((quiz) => quiz.isPublic));
 
@@ -141,7 +142,7 @@ const importQuiz = (file: File | undefined): Promise<void> => run(async () => {
 <template>
 	<div class="dashboard">
 		<header class="top">
-			<h1>{{ t('dash.title') }} <span class="muted num">{{ quizzes.length }} / {{ auth.user?.limits.maxQuizzes }}</span></h1>
+			<h1>{{ t('dash.title') }} <span class="muted num">{{ quizzes.length }} / {{ formatLimit(auth.user?.limits.maxQuizzes ?? 0) }}</span></h1>
 			<div class="top-actions">
 				<PillButton v-if="hasPublic && auth.user" :to="`/creators/${auth.user.uid}`" :label="t('dash.publicProfile')"><AppIcon name="globe" /></PillButton>
 				<PillButton variant="secondary" :label="t('dash.import')" @click="importing = true"><AppIcon name="upload" /></PillButton>

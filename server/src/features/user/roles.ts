@@ -3,6 +3,10 @@ import { PLANS } from './plans';
 import type { AdminArea, AdminSection, PlanLimits, UserRole } from './user.types';
 
 const MAX_LIMIT = 10000;
+// Role limit value meaning "no limit". Check limits with limitCap, never against the raw value.
+export const UNLIMITED = -1;
+
+export const limitCap = (limit: number): number => (limit === UNLIMITED ? Infinity : limit);
 
 // One nullable roles column per PlanLimits key: a new perk needs its column in schema.sql too.
 export const LIMIT_COLUMNS: Record<keyof PlanLimits, string> = {
@@ -85,7 +89,7 @@ export const cleanRoleInput = (body: unknown): UserRole => {
 		if (value === undefined || value === null) {
 			continue;
 		}
-		assert(Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_LIMIT, 'Role limits must be whole numbers from 1 to 10000');
+		assert(value === UNLIMITED || (Number.isInteger(value) && (value as number) >= 1 && (value as number) <= MAX_LIMIT), 'Role limits must be whole numbers from 1 to 10000, or -1 for no limit');
 		limits[key] = value as number;
 	}
 
