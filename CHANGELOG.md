@@ -3,7 +3,10 @@
 ## 0.8.5 - 2026-12-01
 - [feat] Change your password from the profile settings
 - [feat] Phone remote: game controls in a bottom dock
+- [feat] Brand kit: social image with usage tips
+- [feat] Brand kit: icons, avatars and tone of voice
 - [fix] Phone remote top bar no longer overflows
+- [fix] Brand kit shows the 6-digit game code
 - [style] New landing page screenshots
 - [style] New social sharing image with the white logo
 

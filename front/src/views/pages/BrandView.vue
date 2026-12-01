@@ -6,6 +6,9 @@ import ColorsCard from '@/views/components/brand/ColorsCard.vue';
 import TypeCard from '@/views/components/brand/TypeCard.vue';
 import ShapesCard from '@/views/components/brand/ShapesCard.vue';
 import RulesCard from '@/views/components/brand/RulesCard.vue';
+import SocialCard from '@/views/components/brand/SocialCard.vue';
+import StickersCard from '@/views/components/brand/StickersCard.vue';
+import VoiceCard from '@/views/components/brand/VoiceCard.vue';
 </script>
 
 <template>
@@ -15,12 +18,17 @@ import RulesCard from '@/views/components/brand/RulesCard.vue';
 			<p>{{ t('brand.intro') }}</p>
 		</header>
 		<LogoCard />
+		<SocialCard />
 		<ColorsCard />
 		<div class="duo">
 			<TypeCard />
 			<ShapesCard />
 		</div>
-		<RulesCard />
+		<StickersCard />
+		<div class="duo">
+			<RulesCard />
+			<VoiceCard />
+		</div>
 	</div>
 </template>
 

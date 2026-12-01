@@ -7,7 +7,7 @@ import logoUrl from '@/shared/icons/logo.svg?url';
 import { t } from '@/i18n';
 
 const LOGO_LETTERS = 'Kuzix';
-const DOWNLOADS = [{ key: 'brand.dlLogo', href: logoUrl, file: 'kuzix-logo.svg' }, { key: 'brand.dlFavicon', href: '/favicon.svg', file: 'kuzix-favicon.svg' }, { key: 'brand.dlSocial', href: '/og-image.png', file: 'kuzix-social.png' }] as const;
+const DOWNLOADS = [{ key: 'brand.dlLogo', href: logoUrl, file: 'kuzix-logo.svg' }, { key: 'brand.dlFavicon', href: '/favicon.svg', file: 'kuzix-favicon.svg' }] as const;
 </script>
 
 <template>

@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 			<p><strong>Fredoka</strong> · {{ t('brand.fredoka') }}</p>
 		</div>
 		<div class="font">
-			<p class="sample mono">AB12CD</p>
+			<p class="sample mono">627435</p>
 			<p><strong>JetBrains Mono</strong> · {{ t('brand.mono') }}</p>
 		</div>
 	</BaseCard>
