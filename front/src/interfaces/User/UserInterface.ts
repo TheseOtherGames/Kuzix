@@ -28,6 +28,12 @@ export interface UserRole {
 	admin: AdminSection[];
 }
 
+// GET /users/roles: every role for the public roles page, with the free plan limits they override.
+export interface RoleCatalog {
+	plan: PlanLimits;
+	roles: UserRole[];
+}
+
 // Admin sections a role can grant.
 export type AdminSection = 'overview' | 'users' | 'quizzes' | 'games' | 'reports';
 // 'roles' = managing roles, role assignment and the admin flag: full admins only, never granted by a role.

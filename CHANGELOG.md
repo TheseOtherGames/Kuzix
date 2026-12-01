@@ -5,6 +5,7 @@
 - [feat] Phone remote: game controls in a bottom dock
 - [feat] Brand kit: social image with usage tips
 - [feat] Brand kit: icons, avatars and tone of voice
+- [feat] Roles page: click any role badge to see every role
 - [fix] Phone remote top bar no longer overflows
 - [fix] Brand kit shows the 6-digit game code
 - [style] New landing page screenshots

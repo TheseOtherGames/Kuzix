@@ -1,5 +1,5 @@
 import { pool, withTransaction } from '../../core/db/pool';
-import type { OAuthProfile, Plan, PlayHistoryEntry, User, UserStats } from './user.types';
+import type { OAuthProfile, Plan, PlayHistoryEntry, RoleCatalog, User, UserStats } from './user.types';
 import { PLANS } from './plans';
 import { adminAreasOf, mergeLimits, readRole, roleColumns, type RoleRow } from './roles';
 import type { PlayerAnswerDetail } from '../quiz/quiz.types';
@@ -177,6 +177,12 @@ export const getHistory = async (userId: number): Promise<PlayHistoryEntry[]> =>
 	);
 
 	return rows;
+};
+
+export const listRoleCatalog = async (): Promise<RoleCatalog> => {
+	const { rows } = await pool.query<RoleRow>(`SELECT ${roleColumns('r.id')} FROM roles r ORDER BY r.name`);
+
+	return { plan: PLANS.free, roles: rows.map((row) => readRole(row).role!) };
 };
 
 export const getStats = async (userId: number): Promise<UserStats> => {

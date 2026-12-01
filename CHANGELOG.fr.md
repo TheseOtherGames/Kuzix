@@ -5,6 +5,7 @@
 - [feat] Télécommande : commandes de la partie dans un dock en bas
 - [feat] Charte graphique : image de partage et conseils d'usage
 - [feat] Charte graphique : icônes, avatars et ton
+- [feat] Page des rôles : cliquez sur un badge pour voir tous les rôles
 - [fix] La barre du haut de la télécommande ne déborde plus
 - [fix] La charte graphique montre le code de partie à 6 chiffres
 - [style] Nouvelles captures sur la page d'accueil

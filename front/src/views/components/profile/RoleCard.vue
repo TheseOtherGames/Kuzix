@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import BaseCard from '@/views/components/utils/card/BaseCard.vue';
 import IconHeading from '@/views/components/utils/text/IconHeading.vue';
+import BaseButton from '@/views/components/utils/form/BaseButton.vue';
 import RoleBadge from '@/views/components/utils/badge/RoleBadge.vue';
 import { auth } from '@/utils/Auth';
 import { rolePerks } from '@/utils/Roles';
@@ -18,6 +19,7 @@ import { t } from '@/i18n';
 			<p v-else class="muted">{{ t('roles.noPerk') }}</p>
 		</div>
 		<p v-else class="muted none">{{ t('roles.none') }}</p>
+		<BaseButton to="/roles" variant="ghost" size="sm" class="all">{{ t('roles.seeAll') }}</BaseButton>
 	</BaseCard>
 </template>
 
@@ -42,11 +44,19 @@ import { t } from '@/i18n';
 	padding-left: 1.2rem;
 }
 
+.all {
+	margin-top: 1rem;
+}
+
 .muted {
 	color: var(--text-muted);
 }
 
-.mine .muted {
+.mine .all {
+	margin-top: 1rem;
+}
+
+.muted {
 	margin-top: 0.6rem;
 }
 </style>

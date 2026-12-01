@@ -3,14 +3,24 @@ import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import InfoTip from '@/views/components/utils/tooltip/InfoTip.vue';
 import type { UserRole } from '@/interfaces/User/UserInterface';
 import { roleTip } from '@/utils/Roles';
+import { useRouter } from 'vue-router';
 import { t } from '@/i18n';
 
 // iconOnly: library cards show just the icon next to the name tag; the tooltip still names the role.
-defineProps<{ role: UserRole; iconOnly?: boolean }>();
+// preview: inert (role editor), clicking would leave the unsaved form.
+const props = defineProps<{ role: UserRole; iconOnly?: boolean; preview?: boolean }>();
+const router = useRouter();
+
+// The tip's click.prevent also stops a parent RouterLink (library card), so this push wins.
+const open = (): void => {
+	if (!props.preview) {
+		router.push({ path: '/roles', query: { role: props.role.name } });
+	}
+};
 </script>
 
 <template>
-	<InfoTip :text="roleTip(role)" :label="t('roles.badgeLabel', { name: role.name })">
+	<InfoTip :text="preview ? roleTip(role) : `${roleTip(role)}\n${t('roles.tipMore')}`" :label="t('roles.badgeLabel', { name: role.name })" :class="{ link: !preview }" @activate="open">
 		<span class="role" :class="{ 'icon-only': iconOnly }" :style="{ '--role': role.color }">
 			<AppIcon :name="role.icon" />
 			<span v-if="!iconOnly">{{ role.name }}</span>
@@ -35,6 +45,10 @@ defineProps<{ role: UserRole; iconOnly?: boolean }>();
 	line-height: 1.2;
 	white-space: nowrap;
 	transition: transform 0.15s;
+}
+
+.link :deep(.trigger) {
+	cursor: pointer;
 }
 
 .role.icon-only {

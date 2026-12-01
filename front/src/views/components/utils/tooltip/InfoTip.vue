@@ -4,6 +4,8 @@ import { t } from '@/i18n';
 
 // The default slot replaces the "i" with a custom trigger (e.g. RoleBadge), `label` is then its aria-label.
 defineProps<{ text: string; label?: string }>();
+// Click or Enter on the trigger, for a tip that is also a link (RoleBadge opens the roles page).
+const emit = defineEmits<{ activate: [] }>();
 
 const MARGIN_PX = 8;
 const id = useId();
@@ -45,10 +47,11 @@ const hide = (): void => {
 			tabindex="0"
 			:aria-label="label ?? t('common.moreInfo')"
 			:aria-describedby="id"
-			@click.prevent="show"
+			@click.prevent="show(); emit('activate')"
 			@focus="show"
 			@blur="hide"
 			@keydown.esc="hide"
+			@keydown.enter="emit('activate')"
 		><slot>i</slot></span>
 		<span :id="id" ref="bubble" popover="manual" role="tooltip" class="bubble">{{ text }}</span>
 	</span>

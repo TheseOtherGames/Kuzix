@@ -15,6 +15,7 @@ import {changePassword,
 	getPlayerAnswers,
 	getStats,
 	isPlayerOwnedBy,
+	listRoleCatalog,
 	updateProfile} from './user.service';
 
 export const userRouter = Router();
@@ -22,6 +23,11 @@ export const userRouter = Router();
 // Public creator card, readable without an account.
 userRouter.get('/public/:uid', async (req, res) => {
 	res.json(await getPublicProfile(req.params.uid, readBearer(req)));
+});
+
+// Public roles page.
+userRouter.get('/roles', async (_req, res) => {
+	res.json(await listRoleCatalog());
 });
 
 userRouter.use(requireAuth);

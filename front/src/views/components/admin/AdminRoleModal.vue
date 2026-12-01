@@ -70,7 +70,7 @@ const save = async (): Promise<void> => {
 				</label>
 				<div class="field">
 					<span>{{ t('admin.roles.preview') }}</span>
-					<RoleBadge :role="{ ...draft(), name: form.name.trim() || t('admin.roles.name') }" />
+					<RoleBadge preview :role="{ ...draft(), name: form.name.trim() || t('admin.roles.name') }" />
 				</div>
 			</div>
 
