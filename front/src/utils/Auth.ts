@@ -55,6 +55,9 @@ export const consumeOAuth = (): boolean => {
 	return started;
 };
 
+// Mirrors the server rule in auth.service.ts cleanPassword.
+export const PASSWORD_PATTERN = '(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^a-zA-Z\\d]).*';
+
 export const PROVIDER_LABELS: Record<string, string> = { google: 'Google', github: 'GitHub' };
 
 export const logout = (): void => {
@@ -111,4 +114,11 @@ export const register = async (email: string, password: string, username: string
 
 export const updateProfile = async (profile: Profile): Promise<void> => {
 	auth.user = await api<User>('/users/me', 'PATCH', { username: profile.nickname, avatar: profile.avatar });
+};
+
+// The server revokes every session on a password change, this one included: keep the fresh token.
+export const changePassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+	const { token } = await api<{ token: string }>('/users/me/password', 'PUT', { currentPassword, newPassword });
+	auth.token = token;
+	localStorage.setItem(TOKEN_KEY, token);
 };

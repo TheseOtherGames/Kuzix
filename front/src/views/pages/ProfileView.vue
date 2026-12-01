@@ -13,10 +13,11 @@ import SettingsCard from '@/views/components/profile/SettingsCard.vue';
 import DecorCard from '@/views/components/profile/DecorCard.vue';
 import AccountCard from '@/views/components/profile/AccountCard.vue';
 import RoleCard from '@/views/components/profile/RoleCard.vue';
+import PasswordModal from '@/views/components/profile/PasswordModal.vue';
 import type { PlayerAnswerDetail } from '@/interfaces/Quiz/QuizInterface';
 import type { PlayHistoryEntry, Profile, UserStats } from '@/interfaces/User/UserInterface';
 import { api } from '@/utils/API';
-import { auth, logout, updateProfile } from '@/utils/Auth';
+import { auth, changePassword, logout, updateProfile } from '@/utils/Auth';
 import { downloadFile } from '@/utils/Download';
 import { t } from '@/i18n';
 import { toast } from '@/utils/Toast';
@@ -36,6 +37,21 @@ const confirmingDelete = ref(false);
 const deleting = ref(false);
 
 const exporting = ref(false);
+const editingPassword = ref(false);
+const savingPassword = ref(false);
+
+const savePassword = async (currentPassword: string, newPassword: string): Promise<void> => {
+	savingPassword.value = true;
+	try {
+		await changePassword(currentPassword, newPassword);
+		editingPassword.value = false;
+		toast.success(t('profile.passwordChanged'));
+	} catch (error) {
+		toast.error((error as Error).message);
+	} finally {
+		savingPassword.value = false;
+	}
+};
 
 const exportData = async (): Promise<void> => {
 	exporting.value = true;
@@ -177,13 +193,15 @@ const showGame = async (entry: PlayHistoryEntry): Promise<void> => {
 		<section v-else id="panel-settings" role="tabpanel" aria-labelledby="tab-settings" class="settings-panel">
 			<SettingsCard class="narrow" />
 			<DecorCard class="narrow" />
-			<AccountCard class="narrow" :exporting="exporting" @export="exportData" @delete="confirmingDelete = true" />
+			<AccountCard class="narrow" :exporting="exporting" @export="exportData" @delete="confirmingDelete = true" @password="editingPassword = true" />
 			<RoleCard class="narrow" />
 		</section>
 
 		<BaseModal :open="Boolean(selected)" :title="selected?.quizTitle ?? ''" wide @close="selected = null">
 			<PlayerReport v-if="selected" :player="selected" :players-count="selected.playersCount" :answers="answers" />
 		</BaseModal>
+
+		<PasswordModal :open="editingPassword" :loading="savingPassword" @close="editingPassword = false" @save="savePassword" />
 
 		<ConfirmModal :open="confirmingDelete" :title="t('profile.deleteTitle')" :confirm-label="t('profile.deleteAccount')" icon="trash" :loading="deleting" @close="confirmingDelete = false" @confirm="deleteAccount">
 			<p>{{ t('profile.deleteText') }}</p>

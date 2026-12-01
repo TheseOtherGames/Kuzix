@@ -5,6 +5,7 @@ import { adminAreasOf, mergeLimits, readRole, roleColumns, type RoleRow } from '
 import type { PlayerAnswerDetail } from '../quiz/quiz.types';
 import { assert, HttpError } from '../../core/httpError';
 import { POINTS_PER_DIFFICULTY } from '../game/scoring';
+import { hashPassword, verifyPassword } from '../auth/auth.service';
 
 // providers: how the account can log in ('password' + linked OAuth providers).
 const USER_COLUMNS = `id, uid, email, username, avatar, plan, is_admin AS "isAdmin", ${roleColumns('users.role_id')},
@@ -52,6 +53,15 @@ export const findUserWithPassword = async (email: string): Promise<(User & Omit<
 	);
 
 	return rows[0] ? toUser(rows[0]) : null;
+};
+
+// Also revokes every session (tokens_valid_after): the caller swaps in a fresh token.
+export const changePassword = async (userId: number, currentPassword: string, newPassword: string): Promise<void> => {
+	const { rows } = await pool.query<{ passwordHash: string | null }>('SELECT password_hash AS "passwordHash" FROM users WHERE id = $1', [userId]);
+	const stored = rows[0]?.passwordHash;
+	assert(stored, 'This account has no password', 409);
+	assert(await verifyPassword(currentPassword, stored), 'Wrong current password');
+	await pool.query('UPDATE users SET password_hash = $2, tokens_valid_after = now() WHERE id = $1', [userId, await hashPassword(newPassword)]);
 };
 
 export const createUser = async (email: string, passwordHash: string, username: string): Promise<User> => {

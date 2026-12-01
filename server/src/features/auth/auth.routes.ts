@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { config } from '../../core/config';
-import { hashPassword, randomToken, readEmailToken, signEmailToken, signToken, verifyPassword } from './auth.service';
+import { cleanPassword, hashPassword, randomToken, readEmailToken, signEmailToken, signToken, verifyPassword } from './auth.service';
 import { mailEnabled, sendConfirmationEmail } from './auth.mail';
 import { assert, HttpError, isUniqueViolation } from '../../core/httpError';
 import { enabledProviders, exchangeCode, getProvider } from './oauth.providers';
@@ -14,16 +14,6 @@ const cleanEmail = (value: unknown): string => {
 	assert(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254, 'Invalid email');
 
 	return email;
-};
-
-const cleanPassword = (value: unknown): string => {
-	assert(
-		typeof value === 'string' && value.length >= 8 && value.length <= 200
-		&& /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value) && /[^a-zA-Z\d]/.test(value),
-		'Password must be at least 8 characters with a lowercase, an uppercase, a digit and a special character',
-	);
-
-	return value;
 };
 
 const readCookie = (header: string | undefined, name: string): string | null => {

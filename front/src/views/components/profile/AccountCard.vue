@@ -6,7 +6,7 @@ import { auth, PROVIDER_LABELS } from '@/utils/Auth';
 import { t } from '@/i18n';
 
 defineProps<{ exporting: boolean }>();
-const emit = defineEmits<{ delete: []; export: [] }>();
+const emit = defineEmits<{ delete: []; export: []; password: [] }>();
 </script>
 
 <template>
@@ -18,6 +18,7 @@ const emit = defineEmits<{ delete: []; export: [] }>();
 			{{ auth.user?.providers.map((provider) => provider === 'password' ? t('profile.passwordLogin') : PROVIDER_LABELS[provider] ?? provider).join(', ') }}
 		</p>
 		<div class="actions">
+			<BaseButton v-if="auth.user?.providers.includes('password')" variant="tool" @click="emit('password')"><AppIcon name="lock" /> {{ t('profile.changePassword') }}</BaseButton>
 			<BaseButton variant="tool" :loading="exporting" @click="emit('export')"><AppIcon name="download" /> {{ t('profile.exportData') }}</BaseButton>
 			<BaseButton variant="tool-danger" @click="emit('delete')"><AppIcon name="trash" /> {{ t('profile.deleteAccount') }}</BaseButton>
 		</div>

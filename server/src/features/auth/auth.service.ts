@@ -2,8 +2,19 @@ import { randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import { promisify } from 'node:util';
 import jwt from 'jsonwebtoken';
 import { config } from '../../core/config';
+import { assert } from '../../core/httpError';
 
 const scryptAsync = promisify(scrypt) as (password: string, salt: Buffer, length: number) => Promise<Buffer>;
+
+export const cleanPassword = (value: unknown): string => {
+	assert(
+		typeof value === 'string' && value.length >= 8 && value.length <= 200
+		&& /[a-z]/.test(value) && /[A-Z]/.test(value) && /\d/.test(value) && /[^a-zA-Z\d]/.test(value),
+		'Password must be at least 8 characters with a lowercase, an uppercase, a digit and a special character',
+	);
+
+	return value;
+};
 
 export const hashPassword = async (password: string): Promise<string> => {
 	const salt = randomBytes(16);

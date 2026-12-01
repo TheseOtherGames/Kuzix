@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 0.8.5 - 2026-12-01
+- [feat] Changez votre mot de passe depuis les paramètres du profil
+
 ## 0.8.4 - 2026-11-30
 - [feat] Code de la partie sur l'écran hôte pendant le jeu, ouvre le panneau pour rejoindre
 

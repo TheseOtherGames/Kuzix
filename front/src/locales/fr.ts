@@ -884,6 +884,12 @@ export const fr: Record<MessageKey, string> = {
 	'profile.loginMethods': 'Connexion via',
 	'profile.passwordLogin': 'E-mail et mot de passe',
 	'profile.exportData': 'Télécharger mes données',
+	'profile.changePassword': 'Changer le mot de passe',
+	'profile.currentPassword': 'Mot de passe actuel',
+	'profile.newPassword': 'Nouveau mot de passe',
+	'profile.confirmPassword': 'Confirmer le nouveau mot de passe',
+	'profile.passwordMismatch': 'Les mots de passe ne correspondent pas',
+	'profile.passwordChanged': 'Mot de passe modifié. Vos autres appareils sont déconnectés.',
 	'profile.deleteAccount': 'Supprimer mon compte',
 	'profile.deleteTitle': 'Supprimer votre compte ?',
 	'profile.deleteText': 'Votre e-mail et votre nom d\'utilisateur sont effacés et vous ne pourrez plus vous connecter. Vos quiz et résultats de parties restent, affichés comme « Deleted user ». Les quiz ouverts sont fermés. Action irréversible.',
@@ -1156,6 +1162,8 @@ export const fr: Record<MessageKey, string> = {
 
 // Server error messages arrive in English; keys are the exact server strings.
 export const frServerErrors: Record<string, string> = {
+	'Wrong current password': 'Mot de passe actuel incorrect',
+	'This account has no password': 'Ce compte n\'a pas de mot de passe',
 	'Account not found': 'Compte introuvable',
 	'Already in a game': 'Déjà dans une partie',
 	'Confirm your email first: check your inbox for the link': 'Confirmez d\'abord votre e-mail : le lien est dans votre boîte de réception',

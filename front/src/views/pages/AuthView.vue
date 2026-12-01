@@ -7,14 +7,12 @@ import BaseCard from '@/views/components/utils/card/BaseCard.vue';
 import NicknameInput from '@/views/components/utils/form/NicknameInput.vue';
 import OAuthProviders from '@/views/components/auth/OAuthProviders.vue';
 import ConfirmationSent from '@/views/components/auth/ConfirmationSent.vue';
-import { loginWithPassword, register } from '@/utils/Auth';
+import { loginWithPassword, PASSWORD_PATTERN, register } from '@/utils/Auth';
 import { toast } from '@/utils/Toast';
 
 const route = useRoute();
 const router = useRouter();
 const isRegister = computed(() => route.meta.mode === 'register');
-// Mirrors the server rule in auth.routes.ts cleanPassword.
-const PASSWORD_PATTERN = '(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^a-zA-Z\\d]).*';
 const form = reactive({ email: '', password: '', username: '' });
 const loading = ref(false);
 // Email a confirmation link went to; the card then shows ConfirmationSent instead of the form.

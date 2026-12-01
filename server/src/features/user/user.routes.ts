@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import type { PlayHistoryEntry } from './user.types';
 import { readBearer, requireAuth } from '../auth/auth.middleware';
+import { cleanPassword, signToken } from '../auth/auth.service';
 import { assert, HttpError } from '../../core/httpError';
 import { abortGame } from '../game/game.registry';
 import { closeOwnerRuns, getPublicProfile, listOwnReports, listQuizzes } from '../quiz/quiz.service';
-import {claimPlayer,
+import {changePassword,
+	claimPlayer,
 	cleanAvatar,
 	cleanUsername,
 	deleteAccount,
@@ -34,6 +36,12 @@ userRouter.get('/me', async (req, res) => {
 
 userRouter.patch('/me', async (req, res) => {
 	res.json(await updateProfile(req.userId!, cleanUsername(req.body?.username), cleanAvatar(req.body?.avatar)));
+});
+
+userRouter.put('/me/password', async (req, res) => {
+	const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
+	await changePassword(req.userId!, currentPassword, cleanPassword(req.body?.newPassword));
+	res.json({ token: signToken(req.userId!) });
 });
 
 userRouter.delete('/me', async (req, res) => {
