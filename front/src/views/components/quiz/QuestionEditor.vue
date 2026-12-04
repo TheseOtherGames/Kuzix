@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import type { QuestionDraft, QuestionType } from '@/interfaces/Quiz/QuizInterface';
 import { ANSWER_COLORS, POINTS_PER_DIFFICULTY } from '@/utils/Answers';
 import { kindOf, QUESTION_KINDS } from '@/utils/QuestionKinds';
+import QuestionImageField from '@/views/components/quiz/QuestionImageField.vue';
 import QuestionTypeModal from '@/views/components/quiz/QuestionTypeModal.vue';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
@@ -88,6 +89,8 @@ const pick = (type: QuestionType): void => {
 			{{ t('q.question') }}<InfoTip :text="t('q.questionInfo')" />
 			<textarea v-model="question.text" rows="2" maxlength="300" required :placeholder="t('q.placeholder')"></textarea>
 		</label>
+
+		<QuestionImageField v-model="question.image" />
 
 		<div class="settings">
 			<label>

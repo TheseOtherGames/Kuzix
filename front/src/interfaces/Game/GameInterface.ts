@@ -46,6 +46,8 @@ export interface HostState {
 		index: number;
 		type: QuestionType;
 		text: string;
+		/** Hash for /api/images/:hash; null = no picture. */
+		image: string | null;
 		timeLimit: number;
 		difficulty: number;
 		/** Empty for types without answers (slider). */

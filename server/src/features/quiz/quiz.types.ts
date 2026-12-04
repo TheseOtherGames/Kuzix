@@ -30,6 +30,8 @@ export interface QuestionInput {
 	difficulty: number;
 	answers: AnswerInput[];
 	slider?: SliderSettings;
+	// Picture shown with the question: hash of an `images` row (GET /api/images/:hash), null = none.
+	image: string | null;
 }
 
 export interface QuizInput {
@@ -130,6 +132,7 @@ export interface QuestionPreview {
 	text: string;
 	timeLimit: number;
 	difficulty: number;
+	image: string | null;
 	answers: string[];
 	correct?: number[];
 	// The correct range (correctMin/correctMax) only comes for admins, like `correct`.

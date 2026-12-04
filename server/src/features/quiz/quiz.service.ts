@@ -7,6 +7,8 @@ import { MAX_TITLE_LENGTH, uniqueTitle } from './title';
 import { findUserById } from '../user/user.service';
 import { limitCap, readRole, roleColumns, type RoleRow } from '../user/roles';
 import { isQuestionType, isString, QUESTION_KINDS } from './question.kinds';
+import { isImageHash } from '../image/image';
+import { assertImagesExist } from '../image/image.service';
 
 const CODE_CHARS = '0123456789';
 export const MAX_COUNTDOWN = 10;
@@ -36,12 +38,15 @@ export const parseQuizInput = (body: unknown, maxQuestions: number): QuizInput =
 		// Missing in files exported before question types existed: they were all multiple choice.
 		const type = question.type ?? 'choice';
 		assert(isQuestionType(type), `${label}: unknown question type`);
+		const image = question.image ?? null;
+		assert(image === null || isImageHash(image), `${label}: invalid image`);
 
 		return {
 			type,
 			text: question.text.trim(),
 			timeLimit: question.timeLimit,
 			difficulty: question.difficulty,
+			image,
 			...QUESTION_KINDS[type].parse(question, label),
 		};
 	});
@@ -52,9 +57,10 @@ export const parseQuizInput = (body: unknown, maxQuestions: number): QuizInput =
 };
 
 const insertQuestions = async (client: pg.PoolClient, quizId: number, input: QuizInput): Promise<void> => {
+	await assertImagesExist(client, input.questions.flatMap((question) => question.image ?? []));
 	for (const [position, question] of input.questions.entries()) {
 		const { rows } = await client.query<{ id: number }>(
-			'INSERT INTO questions (quiz_id, position, type, text, time_limit, difficulty) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id',
+			'INSERT INTO questions (quiz_id, position, type, text, time_limit, difficulty, image) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
 			[
 				quizId,
 				position,
@@ -62,6 +68,7 @@ const insertQuestions = async (client: pg.PoolClient, quizId: number, input: Qui
 				question.text,
 				question.timeLimit,
 				question.difficulty,
+				question.image,
 			],
 		);
 		await QUESTION_KINDS[question.type].insert(client, rows[0].id, question);
@@ -151,7 +158,7 @@ export const getQuiz = async (quizId: number, includeDeleted = false): Promise<Q
 		return null;
 	}
 	const questions = await pool.query<Omit<Question, 'answers'>>(
-		`SELECT id, type, text, time_limit AS "timeLimit", difficulty FROM questions WHERE quiz_id = $1 ORDER BY position`,
+		`SELECT id, type, text, time_limit AS "timeLimit", difficulty, image FROM questions WHERE quiz_id = $1 ORDER BY position`,
 		[quizId],
 	);
 	// One query per kind for the whole quiz, then each question takes its own type's fields.
@@ -270,6 +277,7 @@ export const toPreview = async (quiz: Quiz, withCorrect: boolean): Promise<QuizP
 			text: question.text,
 			timeLimit: question.timeLimit,
 			difficulty: question.difficulty,
+			image: question.image,
 			...QUESTION_KINDS[question.type].preview(question, withCorrect),
 		})),
 	};

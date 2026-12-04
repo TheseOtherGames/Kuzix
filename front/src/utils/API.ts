@@ -17,6 +17,10 @@ export const api = <T = void>(path: string, method = 'GET', body?: unknown): Pro
 	if (Date.now() < blockedUntil) {
 		return Promise.reject(new ApiError(429, 'Too many requests, please slow down'));
 	}
+	// A file body has no useful key (it stringifies to {}): never share its request.
+	if (body instanceof Blob) {
+		return send<T>(path, method, body);
+	}
 	const key = `${auth.token} ${method} ${path} ${body === undefined ? '' : JSON.stringify(body)}`;
 	const existing = pending.get(key);
 	if (existing) {
@@ -37,13 +41,14 @@ const send = async <T>(path: string, method: string, body?: unknown): Promise<T>
 	if (auth.token) {
 		headers.Authorization = `Bearer ${auth.token}`;
 	}
+	const isFile = body instanceof Blob;
 	if (body !== undefined) {
-		headers['Content-Type'] = 'application/json';
+		headers['Content-Type'] = isFile ? body.type : 'application/json';
 	}
 	const response = await fetch(`/api${path}`, {
 		method,
 		headers,
-		body: body === undefined ? undefined : JSON.stringify(body),
+		body: body === undefined || isFile ? body as Blob | undefined : JSON.stringify(body),
 	});
 	if (!response.ok) {
 		const data = await response.json().catch(() => ({}));

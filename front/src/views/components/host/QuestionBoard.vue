@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import TimerRing from '@/views/components/game/TimerRing.vue';
 import DifficultyBadge from '@/views/components/game/DifficultyBadge.vue';
 import Leaderboard from '@/views/components/game/Leaderboard.vue';
@@ -9,6 +9,7 @@ import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
 import type { HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
 import { kindOf } from '@/utils/QuestionKinds';
+import { imageUrl } from '@/utils/Images';
 import { t } from '@/i18n';
 
 const props = defineProps<{
@@ -26,6 +27,18 @@ const emit = defineEmits<{ next: []; cancel: []; judge: [value: number | null]; 
 const kind = computed(() => kindOf(props.question.type));
 
 const showReveal = computed(() => props.state.phase === 'reveal' && props.state.revealMode === 'question');
+// The reveal visual needs the room; the picture comes back with the next question.
+const showImage = computed(() => Boolean(props.question.image) && props.state.phase !== 'reveal');
+// Width / height of the picture once loaded: lets CSS scale it up to the biggest size that fits (see .q-image).
+const imageRatio = ref<number | null>(null);
+watch(() => props.question.image, () => {
+	imageRatio.value = null;
+});
+
+const measure = (event: Event): void => {
+	const image = event.target as HTMLImageElement;
+	imageRatio.value = image.naturalWidth / Math.max(1, image.naturalHeight);
+};
 const answeredCount = computed(() => props.state.players.filter((player) => player.answered).length);
 // Aloud: the host taps the answer the player said, so the tiles are live while the question runs.
 const judging = computed(() => Boolean(props.turn) && props.state.phase === 'question' && !props.state.paused);
@@ -42,7 +55,7 @@ const verdict = computed(() => {
 </script>
 
 <template>
-	<section class="board" :class="{ 'no-answers': hideTexts }">
+	<section class="board" :class="{ 'no-answers': hideTexts, 'with-image': showImage }">
 		<h1 class="question">
 			{{ question.text }}
 			<span v-if="question.cancelled" class="cancelled-badge"><AppIcon name="ban" /> {{ t('host.cancelledBadge') }}</span>
@@ -55,6 +68,16 @@ const verdict = computed(() => {
 			</div>
 
 			<div class="center-stage">
+				<div v-if="showImage" class="image-box">
+					<img
+						class="q-image"
+						:class="{ loaded: imageRatio }"
+						:style="{ '--ratio': imageRatio ?? 1 }"
+						:src="imageUrl(question.image!)"
+						:alt="t('img.alt')"
+						@load="measure"
+					/>
+				</div>
 				<div v-if="turn" class="turn">
 					<PlayerChip :avatar="turn.avatar" :nickname="turn.nickname" />
 					<p v-if="state.phase === 'question'" class="muted">{{ t('aloud.answerOutLoud') }}</p>
@@ -154,6 +177,63 @@ const verdict = computed(() => {
 	padding-block: 0.5rem;
 }
 
+/* With a picture: it takes the whole centre, top to bottom; the timer shrinks and the answer count
+   (or the aloud turn) moves to the right column, empty while a question runs. */
+.with-image .stage {
+	/* Same width on both sides so the picture stays centred on the screen. */
+	grid-template-columns: minmax(11rem, 18rem) minmax(0, 1fr) minmax(11rem, 18rem);
+	grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.with-image .timer-slot {
+	grid-row: 1 / -1;
+}
+
+.with-image .timer-slot :deep(.timer) {
+	width: clamp(5rem, 10vw, 9rem);
+	height: clamp(5rem, 10vw, 9rem);
+	font-size: clamp(1.8rem, 3.5vw, 3rem);
+}
+
+.with-image .center-stage {
+	display: contents;
+}
+
+.with-image .center-stage > :not(.image-box) {
+	grid-column: 3;
+	grid-row: 1;
+	align-self: center;
+}
+
+.with-image .side {
+	grid-column: 3;
+	grid-row: 2;
+}
+
+.image-box {
+	display: grid;
+	grid-column: 2;
+	grid-row: 1 / -1;
+	place-items: center;
+	height: 100%;
+	min-height: 0;
+	container-type: size;
+}
+
+/* Biggest size that fits the box, upscaling small pictures too (max-width/max-height never upscale). */
+.q-image {
+	width: min(100cqw, 100cqh * var(--ratio));
+	height: auto;
+	border-radius: var(--radius);
+	box-shadow: var(--shadow);
+	opacity: 0;
+	transition: opacity 0.2s;
+}
+
+.q-image.loaded {
+	opacity: 1;
+}
+
 .turn {
 	display: flex;
 	flex-direction: column;
@@ -200,6 +280,29 @@ const verdict = computed(() => {
 
 	.side {
 		grid-column: 1 / -1;
+	}
+
+	.with-image .stage {
+		grid-template-columns: auto minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) auto auto;
+	}
+
+	.with-image .timer-slot {
+		grid-row: 1;
+	}
+
+	.with-image .image-box {
+		grid-row: 1;
+	}
+
+	.with-image .center-stage > :not(.image-box) {
+		grid-column: 1 / -1;
+		grid-row: 2;
+	}
+
+	.with-image .side {
+		grid-column: 1 / -1;
+		grid-row: 3;
 	}
 }
 </style>

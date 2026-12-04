@@ -30,6 +30,8 @@ export interface QuestionDraft {
 	difficulty: number;
 	answers: AnswerDraft[];
 	slider?: SliderSettings;
+	// Hash for /api/images/:hash (utils/Images.ts); missing or null = no picture.
+	image?: string | null;
 }
 
 export interface QuizDraft {
@@ -84,6 +86,7 @@ export interface QuestionPreview {
 	text: string;
 	timeLimit: number;
 	difficulty: number;
+	image: string | null;
 	answers: string[];
 	correct?: number[];
 	// The correct range (correctMin/correctMax) only comes for admins, like `correct`.

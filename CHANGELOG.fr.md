@@ -1,5 +1,10 @@
 # Journal des modifications
 
+## 0.8.7 - 2026-12-04
+- [feat] Ajoutez une image ou un GIF animé à chaque question, par glisser-déposer
+- [security] Images envoyées vérifiées, limitées en taille et servies en sécurité
+- [style] Les images de question remplissent l'écran de l'animateur, lisibles de loin
+
 ## 0.8.6 - 2026-12-02
 - [feat] Nouvel avatar Cerveau
 

@@ -119,6 +119,25 @@ ALTER TABLE questions ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'choic
 ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_type_check;
 ALTER TABLE questions ADD CONSTRAINT questions_type_check CHECK (type IN ('choice', 'slider'));
 
+-- Question pictures: compressed in the browser, checked by features/image/image.ts, served by GET /api/images/:hash.
+-- hash = first 32 hex chars of the SHA-256 of data (same file = same row). Rows no question uses are deleted after a day.
+CREATE TABLE IF NOT EXISTS images (
+	hash CHAR(32) PRIMARY KEY CHECK (hash ~ '^[0-9a-f]{32}$'),
+	mime TEXT NOT NULL,
+	width INTEGER NOT NULL CHECK (width > 0),
+	height INTEGER NOT NULL CHECK (height > 0),
+	data BYTEA NOT NULL,
+	owner_id INTEGER NOT NULL REFERENCES users(id),
+	created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE images DROP CONSTRAINT IF EXISTS images_mime_check;
+ALTER TABLE images ADD CONSTRAINT images_mime_check CHECK (mime IN ('image/webp', 'image/jpeg', 'image/gif'));
+-- Already compressed: skip TOAST's pointless pglz pass.
+ALTER TABLE images ALTER COLUMN data SET STORAGE EXTERNAL;
+CREATE INDEX IF NOT EXISTS images_owner ON images (owner_id);
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS image CHAR(32) REFERENCES images(hash);
+CREATE INDEX IF NOT EXISTS questions_image ON questions (image) WHERE image IS NOT NULL;
+
 -- Slider question: players guess a value between min and max; right when it falls in [correct_min, correct_max] (equal = one exact value).
 CREATE TABLE IF NOT EXISTS question_sliders (
 	question_id INTEGER PRIMARY KEY REFERENCES questions(id) ON DELETE CASCADE,

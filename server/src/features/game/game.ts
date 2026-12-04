@@ -483,6 +483,7 @@ export class Game {
 				index: this.index,
 				type: question.type,
 				text: question.text,
+				image: question.image,
 				timeLimit: question.timeLimit,
 				difficulty: question.difficulty,
 				...kind!.view(question),

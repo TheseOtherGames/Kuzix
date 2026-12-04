@@ -7,6 +7,7 @@ import type { QuizPreview } from '@/interfaces/Quiz/QuizInterface';
 import type { MessageKey } from '@/locales/en';
 import { ANSWER_COLORS } from '@/utils/Answers';
 import { kindOf } from '@/utils/QuestionKinds';
+import { imageUrl } from '@/utils/Images';
 import { api } from '@/utils/API';
 import { t, tp } from '@/i18n';
 
@@ -44,6 +45,7 @@ const minutes = computed(() => Math.max(1, Math.round((preview.value?.questions.
 					<span class="q-number">{{ questionIndex + 1 }}</span>
 					<strong class="q-text selectable">{{ question.text }}</strong>
 				</header>
+				<img v-if="question.image" class="q-image" :src="imageUrl(question.image)" :alt="t('img.alt')" loading="lazy" />
 				<p class="q-meta">
 					<span class="pill"><DifficultyStars :difficulty="question.difficulty" /> {{ t(`q.level.${question.difficulty}` as MessageKey) }}</span>
 					<span class="pill">{{ t('report.seconds', { n: question.timeLimit }) }}</span>
@@ -125,6 +127,15 @@ const minutes = computed(() => Math.max(1, Math.round((preview.value?.questions.
 	background: var(--surface);
 	font-weight: 700;
 	box-shadow: 0 0.15rem 0 color-mix(in srgb, var(--tint) 55%, black);
+}
+
+.q-image {
+	display: block;
+	max-width: 100%;
+	max-height: 12rem;
+	margin: 0.5rem auto 0;
+	border-radius: var(--radius-sm);
+	object-fit: contain;
 }
 
 .q-text {

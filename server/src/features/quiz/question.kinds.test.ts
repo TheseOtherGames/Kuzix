@@ -8,6 +8,7 @@ const base = {
 	text: 'Q',
 	timeLimit: 20,
 	difficulty: 1,
+	image: null,
 };
 
 test('choice: parse and judge', () => {

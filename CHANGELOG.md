@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.7 - 2026-12-04
+- [feat] Add a picture or animated GIF to any question, with drag and drop
+- [security] Uploaded pictures are checked, size-capped and served safely
+- [style] Question pictures fill the host board, readable from afar
+
 ## 0.8.6 - 2026-12-02
 - [feat] New Brain avatar
 
