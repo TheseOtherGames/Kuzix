@@ -1176,6 +1176,7 @@ export const fr: Record<MessageKey, string> = {
 	'av.robot': 'Robot',
 	'av.alien': 'Extraterrestre',
 	'av.monster': 'Monstre',
+	'av.brain': 'Cerveau',
 	'av.ghost': 'Fantôme',
 	'av.dino': 'Dino',
 	'av.slime': 'Slime',

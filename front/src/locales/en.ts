@@ -1174,6 +1174,7 @@ export const en = {
 	'av.robot': 'Robot',
 	'av.alien': 'Alien',
 	'av.monster': 'Monster',
+	'av.brain': 'Brain',
 	'av.ghost': 'Ghost',
 	'av.dino': 'Dino',
 	'av.slime': 'Slime',

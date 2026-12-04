@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.6 - 2026-12-02
+- [feat] New Brain avatar
+
 ## 0.8.5 - 2026-12-01
 - [feat] Change your password from the profile settings
 - [feat] Phone remote: game controls in a bottom dock

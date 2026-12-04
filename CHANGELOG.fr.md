@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 0.8.6 - 2026-12-02
+- [feat] Nouvel avatar Cerveau
+
 ## 0.8.5 - 2026-12-01
 - [feat] Changez votre mot de passe depuis les paramètres du profil
 - [feat] Télécommande : commandes de la partie dans un dock en bas
