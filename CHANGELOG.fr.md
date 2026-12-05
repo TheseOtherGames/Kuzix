@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 0.8.8 - 2026-12-05
+- [perf] Le fond animé ne surcharge plus le processeur
+
 ## 0.8.7 - 2026-12-04
 - [feat] Ajoutez une image ou un GIF animé à chaque question, par glisser-déposer
 - [security] Images envoyées vérifiées, limitées en taille et servies en sécurité

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.8 - 2026-12-05
+- [perf] Animated background no longer burns CPU
+
 ## 0.8.7 - 2026-12-04
 - [feat] Add a picture or animated GIF to any question, with drag and drop
 - [security] Uploaded pictures are checked, size-capped and served safely
