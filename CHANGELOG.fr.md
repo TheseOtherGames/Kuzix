@@ -1,5 +1,8 @@
 # Journal des modifications
 
+## 0.8.11 - 2026-12-06
+- [feat] Faites glisser l'aperçu du curseur pour choisir la bonne réponse
+
 ## 0.8.10 - 2026-12-06
 - [feat] Les images des questions portent le logo Kuzix.fr en filigrane
 - [feat] Envoyez des images plus grandes, jusqu'à 2 Mo

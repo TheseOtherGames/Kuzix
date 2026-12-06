@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.11 - 2026-12-06
+- [feat] Drag the slider preview to set the right answer
+
 ## 0.8.10 - 2026-12-06
 - [feat] Question pictures carry the Kuzix.fr logo as a watermark
 - [feat] Upload larger pictures, up to 2 MB

@@ -38,6 +38,37 @@ const setExact = (value: boolean): void => {
 };
 
 const problem = computed(() => sliderProblem(settings.value));
+
+// The preview doubles as a slider: drag the exact value, or the nearest bound of the range.
+const dragging = ref<'correctMin' | 'correctMax' | null>(null);
+
+const valueAt = (event: PointerEvent): number => {
+	const bar = (event.currentTarget as HTMLElement).querySelector('.bar')!.getBoundingClientRect();
+	const { min, max } = settings.value;
+
+	return snap(min + ((event.clientX - bar.left) / bar.width) * (max - min), settings.value);
+};
+
+const drag = (event: PointerEvent): void => {
+	if (!dragging.value) {
+		return;
+	}
+	const value = valueAt(event);
+	if (exact.value) {
+		exactValue.value = value;
+	} else if (dragging.value === 'correctMin') {
+		settings.value.correctMin = Math.min(value, settings.value.correctMax);
+	} else {
+		settings.value.correctMax = Math.max(value, settings.value.correctMin);
+	}
+};
+
+const grab = (event: PointerEvent): void => {
+	(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+	const value = valueAt(event);
+	dragging.value = value < (settings.value.correctMin + settings.value.correctMax) / 2 ? 'correctMin' : 'correctMax';
+	drag(event);
+};
 </script>
 
 <template>
@@ -85,7 +116,9 @@ const problem = computed(() => sliderProblem(settings.value));
 		<Notice v-if="problem">{{ t(`slider.problem.${problem}` as MessageKey) }}</Notice>
 		<div v-else class="preview">
 			<span class="muted">{{ t('slider.preview') }}</span>
-			<SliderTrack :range="settings" :correct="settings" />
+			<div class="drag" @pointerdown="grab" @pointermove="drag" @pointerup="dragging = null" @pointercancel="dragging = null">
+				<SliderTrack :range="settings" :correct="settings" />
+			</div>
 		</div>
 	</fieldset>
 </template>
@@ -156,5 +189,11 @@ legend,
 	padding: 0.75rem 1rem 0.5rem;
 	border: 2px dashed var(--border);
 	border-radius: var(--radius-sm);
+}
+
+.drag {
+	cursor: ew-resize;
+	touch-action: none;
+	user-select: none;
 }
 </style>
