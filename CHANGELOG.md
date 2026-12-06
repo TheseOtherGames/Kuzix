@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.10 - 2026-12-06
+- [feat] Question pictures carry the Kuzix.fr logo as a watermark
+- [feat] Upload larger pictures, up to 2 MB
+- [feat] Pictures are only sent when the quiz is saved
+- [perf] Pictures are compressed on the server, smaller to store
+
 ## 0.8.9 - 2026-12-06
 - [feat] Pin questions: players drop a pin on the picture
 - [feat] Players can drag their pin to adjust it

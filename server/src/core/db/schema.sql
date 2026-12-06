@@ -120,8 +120,8 @@ ALTER TABLE questions ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'choic
 ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_type_check;
 ALTER TABLE questions ADD CONSTRAINT questions_type_check CHECK (type IN ('choice', 'slider', 'pin', 'reorder'));
 
--- Question pictures: compressed in the browser, checked by features/image/image.ts, served by GET /api/images/:hash.
--- hash = first 32 hex chars of the SHA-256 of data (same file = same row). Rows no question uses are deleted after a day.
+-- Question pictures: resized, watermarked and re-encoded as WebP by features/image/image.ts, served by GET /api/images/:hash.
+-- hash = first 32 hex chars of the SHA-256 of data (same picture = same row). Rows no question uses are deleted after a day.
 CREATE TABLE IF NOT EXISTS images (
 	hash CHAR(32) PRIMARY KEY CHECK (hash ~ '^[0-9a-f]{32}$'),
 	mime TEXT NOT NULL,

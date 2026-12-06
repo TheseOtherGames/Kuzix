@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// Question picture (optional unless `required`): drop or pick a file, compressed in the browser then uploaded (utils/Images.ts).
+// Question picture (optional unless `required`): drop or pick a file, kept in the browser until the quiz is saved (utils/Images.ts);
+// the server then resizes, compresses and watermarks it.
 import { ref } from 'vue';
-import { MAX_GIF_BYTES, MAX_IMAGE_BYTES, imageUrl, uploadImage } from '@/utils/Images';
+import { MAX_UPLOAD_BYTES, imageUrl, keepImage } from '@/utils/Images';
 import { toast } from '@/utils/Toast';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
@@ -13,21 +14,17 @@ const image = defineModel<string | null | undefined>({ required: true });
 // Pin questions: no "optional", no Remove (Replace only), and the hint says players see it.
 defineProps<{ required?: boolean }>();
 
-const uploading = ref(false);
 const dragging = ref(false);
 const input = ref<HTMLInputElement | null>(null);
 
-const upload = async (file: File | undefined): Promise<void> => {
-	if (!file || uploading.value) {
+const choose = (file: File | undefined): void => {
+	if (!file) {
 		return;
 	}
-	uploading.value = true;
 	try {
-		image.value = await uploadImage(file);
+		image.value = keepImage(file);
 	} catch (error) {
 		toast.error((error as Error).message);
-	} finally {
-		uploading.value = false;
 	}
 };
 
@@ -35,12 +32,12 @@ const pick = (event: Event): void => {
 	const target = event.target as HTMLInputElement;
 	const file = target.files?.[0];
 	target.value = '';
-	upload(file);
+	choose(file);
 };
 
 const drop = (event: DragEvent): void => {
 	dragging.value = false;
-	upload(event.dataTransfer?.files[0]);
+	choose(event.dataTransfer?.files[0]);
 };
 </script>
 
@@ -50,9 +47,8 @@ const drop = (event: DragEvent): void => {
 			{{ required ? t('img.labelRequired') : t('img.label') }}<span v-if="required" class="required" aria-hidden="true">*</span>
 			<InfoTip :text="required ? t('img.infoRequired') : t('img.info')" />
 		</span>
-		<p v-if="uploading" class="uploading muted" role="status"><AppIcon name="upload" /> {{ t('img.uploading') }}</p>
 		<figure
-			v-else-if="image"
+			v-if="image"
 			class="preview"
 			:class="{ dragging }"
 			@dragover.prevent="dragging = true"
@@ -64,9 +60,9 @@ const drop = (event: DragEvent): void => {
 				<BaseButton variant="tool" size="sm" @click="input?.click()"><AppIcon name="refresh" /> {{ t('img.replace') }}</BaseButton>
 				<BaseButton v-if="!required" variant="tool-danger" size="sm" @click="image = null"><AppIcon name="trash" /> {{ t('img.remove') }}</BaseButton>
 			</figcaption>
-			<input ref="input" type="file" accept="image/*" hidden @change="pick" />
+			<input ref="input" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden @change="pick" />
 		</figure>
-		<FileDropZone v-else :class="{ missing: required }" accept="image/*" :label="t('img.add')" :hint="t('img.hint', { kb: MAX_IMAGE_BYTES / 1024, mb: MAX_GIF_BYTES / 1024 / 1024 })" @file="upload" />
+		<FileDropZone v-else :class="{ missing: required }" accept="image/jpeg,image/png,image/webp,image/gif" :label="t('img.add')" :hint="t('img.hint', { mb: MAX_UPLOAD_BYTES / 1024 / 1024 })" @file="choose" />
 	</div>
 </template>
 
@@ -90,21 +86,6 @@ const drop = (event: DragEvent): void => {
 	outline: 2px dashed var(--danger);
 	outline-offset: 2px;
 	border-radius: var(--radius-sm);
-}
-
-.uploading {
-	margin: 0;
-	padding: 1rem;
-	border: 2px dashed var(--border);
-	border-radius: var(--radius-sm);
-	text-align: center;
-	animation: breathe 1.2s ease-in-out infinite alternate;
-}
-
-@keyframes breathe {
-	to {
-		opacity: 0.5;
-	}
 }
 
 .preview {

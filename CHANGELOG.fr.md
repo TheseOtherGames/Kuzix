@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.8.10 - 2026-12-06
+- [feat] Les images des questions portent le logo Kuzix.fr en filigrane
+- [feat] Envoyez des images plus grandes, jusqu'à 2 Mo
+- [feat] Les images ne sont envoyées qu'à l'enregistrement du quiz
+- [perf] Les images sont compressées sur le serveur, plus légères à stocker
+
 ## 0.8.9 - 2026-12-06
 - [feat] Questions à épingle : placez une épingle sur l'image
 - [feat] Les joueurs peuvent faire glisser leur épingle pour l'ajuster

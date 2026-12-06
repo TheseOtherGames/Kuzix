@@ -4,7 +4,7 @@ import { pool } from '../../core/db/pool';
 import { assert } from '../../core/httpError';
 import type { ImageInfo, ImageMime } from './image';
 
-// Uploaded but not saved in a quiz yet: capped per user so nobody can fill the database between two cleanups (≤ 60 MB with GIFs).
+// Uploaded but not saved in a quiz yet: capped per user so nobody can fill the database between two cleanups (≤ 60 MB with animations).
 const MAX_UNUSED_IMAGES = 30;
 const UNUSED = 'NOT EXISTS (SELECT 1 FROM questions q WHERE q.image = i.hash)';
 

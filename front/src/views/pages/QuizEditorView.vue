@@ -16,6 +16,7 @@ import { auth } from '@/utils/Auth';
 import { kindOf, QUESTION_KINDS } from '@/utils/QuestionKinds';
 import type { MessageKey } from '@/locales/en';
 import { limitCap } from '@/utils/Roles';
+import { uploadPendingImages } from '@/utils/Images';
 
 const route = useRoute();
 const router = useRouter();
@@ -160,6 +161,8 @@ const save = async (confirmed = false): Promise<void> => {
 	saving.value = true;
 	try {
 		let createdUid: string | null = null;
+		// Pictures only reach the server now, with the quiz that uses them.
+		await uploadPendingImages(quiz.value.questions);
 		if (quizId) {
 			await api(`/quizzes/${quizId}`, 'PUT', quiz.value);
 		} else {
