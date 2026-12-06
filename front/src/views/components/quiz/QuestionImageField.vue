@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Optional question picture: drop or pick a file, compressed in the browser then uploaded (utils/Images.ts).
+// Question picture (optional unless `required`): drop or pick a file, compressed in the browser then uploaded (utils/Images.ts).
 import { ref } from 'vue';
 import { MAX_GIF_BYTES, MAX_IMAGE_BYTES, imageUrl, uploadImage } from '@/utils/Images';
 import { toast } from '@/utils/Toast';
@@ -10,6 +10,8 @@ import InfoTip from '@/views/components/utils/tooltip/InfoTip.vue';
 import { t } from '@/i18n';
 
 const image = defineModel<string | null | undefined>({ required: true });
+// Pin questions: no "optional", no Remove (Replace only), and the hint says players see it.
+defineProps<{ required?: boolean }>();
 
 const uploading = ref(false);
 const dragging = ref(false);
@@ -44,7 +46,10 @@ const drop = (event: DragEvent): void => {
 
 <template>
 	<div class="image-field">
-		<span class="label">{{ t('img.label') }}<InfoTip :text="t('img.info')" /></span>
+		<span class="label">
+			{{ required ? t('img.labelRequired') : t('img.label') }}<span v-if="required" class="required" aria-hidden="true">*</span>
+			<InfoTip :text="required ? t('img.infoRequired') : t('img.info')" />
+		</span>
 		<p v-if="uploading" class="uploading muted" role="status"><AppIcon name="upload" /> {{ t('img.uploading') }}</p>
 		<figure
 			v-else-if="image"
@@ -57,11 +62,11 @@ const drop = (event: DragEvent): void => {
 			<img :src="imageUrl(image)" :alt="t('img.alt')" />
 			<figcaption class="actions">
 				<BaseButton variant="tool" size="sm" @click="input?.click()"><AppIcon name="refresh" /> {{ t('img.replace') }}</BaseButton>
-				<BaseButton variant="tool-danger" size="sm" @click="image = null"><AppIcon name="trash" /> {{ t('img.remove') }}</BaseButton>
+				<BaseButton v-if="!required" variant="tool-danger" size="sm" @click="image = null"><AppIcon name="trash" /> {{ t('img.remove') }}</BaseButton>
 			</figcaption>
 			<input ref="input" type="file" accept="image/*" hidden @change="pick" />
 		</figure>
-		<FileDropZone v-else accept="image/*" :label="t('img.add')" :hint="t('img.hint', { kb: MAX_IMAGE_BYTES / 1024, mb: MAX_GIF_BYTES / 1024 / 1024 })" @file="upload" />
+		<FileDropZone v-else :class="{ missing: required }" accept="image/*" :label="t('img.add')" :hint="t('img.hint', { kb: MAX_IMAGE_BYTES / 1024, mb: MAX_GIF_BYTES / 1024 / 1024 })" @file="upload" />
 	</div>
 </template>
 
@@ -74,6 +79,17 @@ const drop = (event: DragEvent): void => {
 
 .label {
 	font-weight: 600;
+}
+
+.required {
+	margin-left: 0.15em;
+	color: var(--danger);
+}
+
+.missing {
+	outline: 2px dashed var(--danger);
+	outline-offset: 2px;
+	border-radius: var(--radius-sm);
 }
 
 .uploading {

@@ -11,7 +11,7 @@ export interface AnswerInput {
 }
 
 // How a question is asked and judged; each one is a kind in question.kinds.ts.
-export type QuestionType = 'choice' | 'slider';
+export type QuestionType = 'choice' | 'slider' | 'pin';
 
 // Players guess a value in [min, max] (by step); right inside [correctMin, correctMax] (equal = one exact value).
 export interface SliderSettings {
@@ -22,6 +22,17 @@ export interface SliderSettings {
 	correctMax: number;
 }
 
+// A spot on the question picture, as fractions of its width (x) and height (y), 0 to 1.
+export interface PinPoint {
+	x: number;
+	y: number;
+}
+
+// Players drop a pin on the picture; right inside `area`, a polygon (3+ points, joined in order, last one back to the first).
+export interface PinSettings {
+	area: PinPoint[];
+}
+
 // Common fields + one optional block per type that needs its own settings. answers is empty for types without answers.
 export interface QuestionInput {
 	type: QuestionType;
@@ -30,7 +41,8 @@ export interface QuestionInput {
 	difficulty: number;
 	answers: AnswerInput[];
 	slider?: SliderSettings;
-	// Picture shown with the question: hash of an `images` row (GET /api/images/:hash), null = none.
+	pin?: PinSettings;
+	// Picture shown with the question: hash of an `images` row (GET /api/images/:hash), null = none (required for pin).
 	image: string | null;
 }
 
@@ -137,6 +149,8 @@ export interface QuestionPreview {
 	correct?: number[];
 	// The correct range (correctMin/correctMax) only comes for admins, like `correct`.
 	slider?: Partial<SliderSettings>;
+	// The area only comes for admins too.
+	pin?: Partial<PinSettings>;
 }
 
 export interface RunPlayer {
@@ -155,6 +169,8 @@ export interface RunAnswer {
 	answer: number | null;
 	// Slider guess.
 	value: number | null;
+	// Pin dropped on the picture.
+	pin: PinPoint | null;
 	isCorrect: boolean;
 	timeMs: number;
 	points: number;

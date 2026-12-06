@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import TimerRing from '@/views/components/game/TimerRing.vue';
-import type { PlayerState } from '@/interfaces/Game/GameInterface';
+import type { Guess, PlayerState } from '@/interfaces/Game/GameInterface';
 import { kindOf } from '@/utils/QuestionKinds';
 import { t } from '@/i18n';
 
 const props = defineProps<{ question: NonNullable<PlayerState['question']> }>();
-const emit = defineEmits<{ answer: [value: number] }>();
+const emit = defineEmits<{ answer: [value: Guess] }>();
 
 const kind = computed(() => kindOf(props.question.type));
 </script>

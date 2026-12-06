@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS questions (
 -- Question type. Adding one: extend this list, give it a settings table below if it needs one, and a kind in quiz/question.kinds.ts.
 ALTER TABLE questions ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'choice';
 ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_type_check;
-ALTER TABLE questions ADD CONSTRAINT questions_type_check CHECK (type IN ('choice', 'slider'));
+ALTER TABLE questions ADD CONSTRAINT questions_type_check CHECK (type IN ('choice', 'slider', 'pin'));
 
 -- Question pictures: compressed in the browser, checked by features/image/image.ts, served by GET /api/images/:hash.
 -- hash = first 32 hex chars of the SHA-256 of data (same file = same row). Rows no question uses are deleted after a day.
@@ -147,6 +147,16 @@ CREATE TABLE IF NOT EXISTS question_sliders (
 	correct_min DOUBLE PRECISION NOT NULL,
 	correct_max DOUBLE PRECISION NOT NULL,
 	CHECK (min < max AND min <= correct_min AND correct_min <= correct_max AND correct_max <= max)
+);
+
+-- Pin question: players drop a pin on the question picture; right inside the polygon of these points (joined in position order,
+-- the last back to the first). x/y are fractions of the picture's width/height.
+CREATE TABLE IF NOT EXISTS question_pin_points (
+	question_id INTEGER NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+	position INTEGER NOT NULL,
+	x DOUBLE PRECISION NOT NULL CHECK (x BETWEEN 0 AND 1),
+	y DOUBLE PRECISION NOT NULL CHECK (y BETWEEN 0 AND 1),
+	PRIMARY KEY (question_id, position)
 );
 
 CREATE TABLE IF NOT EXISTS answers (
@@ -205,6 +215,9 @@ ALTER TABLE player_answers ALTER COLUMN answer_id DROP NOT NULL;
 
 -- Answer of a question type without answer rows (slider: the guessed value).
 ALTER TABLE player_answers ADD COLUMN IF NOT EXISTS value DOUBLE PRECISION;
+-- Pin question: where the pin was dropped (fractions of the picture, like question_pin_points).
+ALTER TABLE player_answers ADD COLUMN IF NOT EXISTS pin_x DOUBLE PRECISION;
+ALTER TABLE player_answers ADD COLUMN IF NOT EXISTS pin_y DOUBLE PRECISION;
 -- Set by the game when the answer is given, so stats never need to know how each question type is judged.
 ALTER TABLE player_answers ADD COLUMN IF NOT EXISTS is_correct BOOLEAN;
 UPDATE player_answers pa SET is_correct = coalesce((SELECT a.is_correct FROM answers a WHERE a.id = pa.answer_id), false) WHERE is_correct IS NULL;

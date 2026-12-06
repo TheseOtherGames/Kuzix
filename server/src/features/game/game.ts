@@ -1,6 +1,6 @@
 import { WebSocket } from 'ws';
 import { pool } from '../../core/db/pool';
-import type { GamePhase, HostState, PlayerState, ServerMessage } from './game.types';
+import type { GamePhase, Guess, HostState, PlayerState, ServerMessage } from './game.types';
 import type { GameMode, Quiz, RevealMode } from '../quiz/quiz.types';
 import { randomToken } from '../auth/auth.service';
 import { HttpError } from '../../core/httpError';
@@ -18,8 +18,8 @@ export interface GamePlayer {
 	avatar: string;
 	score: number;
 	ws: WebSocket | null;
-	// By question index. index = what was sent (choice: answer index, slider: guessed value).
-	answers: Map<number, { index: number; points: number; correct: boolean }>;
+	// By question index. index = what was sent, once judged valid (see Guess).
+	answers: Map<number, { index: Guess; points: number; correct: boolean }>;
 }
 
 export const send = (ws: WebSocket | null, message: ServerMessage): void => {
@@ -234,12 +234,13 @@ export class Game {
 		if (!this.players.has(player.id) || this.paused || this.phase !== 'question' || player.answers.has(this.index)) {
 			return;
 		}
-		const judged = typeof index === 'number' ? QUESTION_KINDS[this.question.type].judge(this.question, index) : null;
+		const judged = QUESTION_KINDS[this.question.type].judge(this.question, index);
 		if (!judged) {
 			return;
 		}
 		const points = judged.correct ? this.points(Date.now() - this.questionStartedAt) : 0;
-		player.answers.set(this.index, { index: index as number, points, correct: judged.correct });
+		// The judged pin, not the raw object, so nothing extra the client sent is kept.
+		player.answers.set(this.index, { index: judged.pin ?? (index as number), points, correct: judged.correct });
 		player.score += points;
 		this.saveAnswer(player, judged, points);
 		if (!this.closeQuestionIfAllAnswered()) {
@@ -253,14 +254,17 @@ export class Game {
 		this.persist(
 			'save answer',
 			`WITH saved AS (
-				INSERT INTO player_answers (player_id, question_id, answer_id, value, is_correct, time_ms, points) VALUES ($1, $2, $3, $4, $5, $6, $7)
+				INSERT INTO player_answers (player_id, question_id, answer_id, value, pin_x, pin_y, is_correct, time_ms, points)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 			)
-			UPDATE players SET score = score + $7 WHERE id = $1`,
+			UPDATE players SET score = score + $9 WHERE id = $1`,
 			[
 				player.id,
 				this.question.id,
 				answer?.answerId ?? null,
 				answer?.value ?? null,
+				answer?.pin?.x ?? null,
+				answer?.pin?.y ?? null,
 				answer?.correct ?? false,
 				Date.now() - this.questionStartedAt,
 				points,
@@ -500,7 +504,8 @@ export class Game {
 		const showScores = this.revealMode === 'question' || this.phase === 'end';
 		const question = this.inQuestion() ? this.question : null;
 		const myAnswer = question ? player.answers.get(this.index) : undefined;
-		const view = question && QUESTION_KINDS[question.type].view(question);
+		const kind = question && QUESTION_KINDS[question.type];
+		const view = kind && kind.view(question);
 
 		return {
 			phase: this.phase,
@@ -523,6 +528,7 @@ export class Game {
 				type: question.type,
 				answersCount: view!.answers.length,
 				slider: view!.slider,
+				image: kind!.phoneImage ? question.image : null,
 				timeLimit: question.timeLimit,
 				remainingMs: this.remainingMs(),
 				cancelled: this.cancelled.has(this.index),

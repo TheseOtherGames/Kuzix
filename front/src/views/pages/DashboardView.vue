@@ -109,7 +109,7 @@ const exportQuiz = (summary: QuizSummary): Promise<void> => run(async () => {
 		revealMode: quiz.revealMode,
 		countdown: quiz.countdown,
 		questions: quiz.questions.map(({
-			type, text, timeLimit, difficulty, answers, slider,
+			type, text, timeLimit, difficulty, answers, slider, pin, image,
 		}) => ({
 			type,
 			text,
@@ -117,6 +117,8 @@ const exportQuiz = (summary: QuizSummary): Promise<void> => run(async () => {
 			difficulty,
 			answers: answers.map((answer) => ({ text: answer.text, isCorrect: answer.isCorrect })),
 			slider,
+			pin,
+			image,
 		})),
 	};
 	downloadFile(`${slugify(quiz.title)}.json`, JSON.stringify(draft, null, '\t'), 'application/json');

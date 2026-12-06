@@ -7,7 +7,7 @@ import AnswerProgress from '@/views/components/host/AnswerProgress.vue';
 import PlayerChip from '@/views/components/game/PlayerChip.vue';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
-import type { HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
+import type { Guess, HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
 import { kindOf } from '@/utils/QuestionKinds';
 import { imageUrl } from '@/utils/Images';
 import { t } from '@/i18n';
@@ -21,7 +21,7 @@ const props = defineProps<{
 	turn: PlayerPublic | null;
 }>();
 
-const emit = defineEmits<{ next: []; cancel: []; judge: [value: number | null]; remote: [] }>();
+const emit = defineEmits<{ next: []; cancel: []; judge: [value: Guess | null]; remote: [] }>();
 
 // The type decides the bottom of the board, the reveal visual and the aloud verdict.
 const kind = computed(() => kindOf(props.question.type));

@@ -1,6 +1,6 @@
 import type pg from 'pg';
-import type { HostState } from '../game/game.types';
-import type { Question, QuestionInput, QuestionPreview, QuestionType, SliderSettings } from './quiz.types';
+import type { Guess, HostState } from '../game/game.types';
+import type { PinPoint, Question, QuestionInput, QuestionPreview, QuestionType, SliderSettings } from './quiz.types';
 import { assert } from '../../core/httpError';
 
 export const MIN_ANSWERS = 2;
@@ -8,15 +8,18 @@ export const MAX_ANSWERS = 6;
 const MAX_SLIDER_VALUE = 1e9;
 // Keeps a slider usable on a phone: at most this many positions between min and max.
 const MAX_SLIDER_STEPS = 10000;
+export const MIN_PIN_POINTS = 3;
+export const MAX_PIN_POINTS = 40;
 
 type Db = pg.Pool | pg.PoolClient;
-type TypeFields = Pick<QuestionInput, 'answers' | 'slider'>;
+type TypeFields = Pick<QuestionInput, 'answers' | 'slider' | 'pin'>;
 
 // How a player's answer is saved (player_answers row).
 export interface JudgedAnswer {
 	correct: boolean;
 	answerId: number | null;
 	value: number | null;
+	pin: PinPoint | null;
 }
 
 // Everything that depends on the question type. Adding a type: extend QuestionType (both copies + the schema CHECK),
@@ -28,13 +31,15 @@ export interface QuestionKind {
 	insert(db: pg.PoolClient, questionId: number, question: QuestionInput): Promise<void>;
 	// The type's own fields of this quiz's questions, by question id.
 	load(db: Db, quizId: number): Promise<Map<number, Partial<Question>>>;
-	// A player's answer (choice: answer index, slider: guessed value); null = not a valid answer.
-	judge(question: Question, answer: number): JudgedAnswer | null;
+	// A player's answer as sent (choice: answer index, slider: guessed value, pin: point); null = not a valid answer.
+	judge(question: Question, answer: unknown): JudgedAnswer | null;
 	// What anyone may see while the question runs (players only get answers.length, never the texts).
 	view(question: Question): Pick<NonNullable<HostState['question']>, 'answers' | 'slider'>;
-	// `given` = every answer given to this question.
-	reveal(question: Question, given: number[]): NonNullable<HostState['reveal']>;
-	preview(question: Question, withCorrect: boolean): Pick<QuestionPreview, 'answers' | 'correct' | 'slider'>;
+	// Players need the question picture on their phone (pin); otherwise it only shows on the host board.
+	phoneImage: boolean;
+	// `given` = every valid answer given to this question.
+	reveal(question: Question, given: Guess[]): NonNullable<HostState['reveal']>;
+	preview(question: Question, withCorrect: boolean): Pick<QuestionPreview, 'answers' | 'correct' | 'slider' | 'pin'>;
 }
 
 export const isString = (value: unknown, max: number): value is string => {
@@ -92,11 +97,14 @@ const choice: QuestionKind = {
 		return byQuestion;
 	},
 	judge: (question, answer) => {
-		const chosen = Number.isInteger(answer) ? question.answers[answer] : undefined;
+		const chosen = Number.isInteger(answer) ? question.answers[answer as number] : undefined;
 
-		return chosen ? { correct: chosen.isCorrect, answerId: chosen.id, value: null } : null;
+		return chosen ? {
+			correct: chosen.isCorrect, answerId: chosen.id, value: null, pin: null,
+		} : null;
 	},
 	view: (question) => ({ answers: question.answers.map((answer) => answer.text) }),
+	phoneImage: false,
 	reveal: (question, given) => ({
 		correct: correctIndexes(question),
 		counts: question.answers.map((_, index) => given.filter((answer) => answer === index).length),
@@ -164,18 +172,99 @@ const slider: QuestionKind = {
 			return null;
 		}
 
-		return { correct: answer >= settings.correctMin && answer <= settings.correctMax, answerId: null, value: answer };
+		return {
+			correct: answer >= settings.correctMin && answer <= settings.correctMax, answerId: null, value: answer, pin: null,
+		};
 	},
 	view: (question) => ({ answers: [], slider: sliderRange(question.slider!) }),
+	phoneImage: false,
 	reveal: (question, given) => ({
 		correct: [],
 		counts: [],
-		slider: { correctMin: question.slider!.correctMin, correctMax: question.slider!.correctMax, guesses: given },
+		slider: {
+			correctMin: question.slider!.correctMin,
+			correctMax: question.slider!.correctMax,
+			guesses: given.filter((guess) => typeof guess === 'number'),
+		},
 	}),
 	preview: (question, withCorrect) => ({ answers: [], slider: withCorrect ? question.slider! : sliderRange(question.slider!) }),
 };
 
-export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = { choice, slider };
+const isPinPoint = (value: unknown): value is PinPoint => {
+	const point = value as PinPoint | null;
+
+	return typeof point === 'object' && point !== null && [point.x, point.y].every((coordinate) => typeof coordinate === 'number' && coordinate >= 0 && coordinate <= 1);
+};
+
+// Even-odd ray casting. Coordinates are fractions of the picture, which keeps inside/outside whatever its size or ratio.
+export const isInArea = ({ x, y }: PinPoint, area: PinPoint[]): boolean => {
+	let inside = false;
+	area.forEach((point, index) => {
+		const previous = area[(index + area.length - 1) % area.length];
+		if ((point.y > y) !== (previous.y > y) && x < ((previous.x - point.x) * (y - point.y)) / (previous.y - point.y) + point.x) {
+			inside = !inside;
+		}
+	});
+
+	return inside;
+};
+
+const pin: QuestionKind = {
+	parse: (question, label) => {
+		assert(question.image, `${label}: a pin question needs a picture`);
+		const area = question.pin?.area;
+		assert(
+			Array.isArray(area) && area.length >= MIN_PIN_POINTS && area.length <= MAX_PIN_POINTS && area.every(isPinPoint),
+			`${label}: the pin area needs ${MIN_PIN_POINTS} to ${MAX_PIN_POINTS} points on the picture`,
+		);
+
+		return { answers: [], pin: { area: area.map(({ x, y }) => ({ x, y })) } };
+	},
+	insert: async (db, questionId, question) => {
+		const { area } = question.pin!;
+		await db.query(
+			`INSERT INTO question_pin_points (question_id, position, x, y)
+			SELECT $1, point.position - 1, point.x, point.y FROM unnest($2::float8[], $3::float8[]) WITH ORDINALITY AS point(x, y, position)`,
+			[questionId, area.map((point) => point.x), area.map((point) => point.y)],
+		);
+	},
+	load: async (db, quizId) => {
+		const { rows } = await db.query<PinPoint & { questionId: number }>(
+			`SELECT p.question_id AS "questionId", p.x, p.y
+			FROM question_pin_points p JOIN questions q ON q.id = p.question_id
+			WHERE q.quiz_id = $1 ORDER BY p.question_id, p.position`,
+			[quizId],
+		);
+		const byQuestion = new Map<number, Partial<Question>>();
+		for (const { questionId, ...point } of rows) {
+			const fields = byQuestion.get(questionId) ?? { pin: { area: [] } };
+			fields.pin!.area.push(point);
+			byQuestion.set(questionId, fields);
+		}
+
+		return byQuestion;
+	},
+	judge: (question, answer) => {
+		if (!isPinPoint(answer)) {
+			return null;
+		}
+		const point = { x: answer.x, y: answer.y };
+
+		return {
+			correct: isInArea(point, question.pin!.area), answerId: null, value: null, pin: point,
+		};
+	},
+	view: () => ({ answers: [] }),
+	phoneImage: true,
+	reveal: (question, given) => ({
+		correct: [],
+		counts: [],
+		pin: { area: question.pin!.area, pins: given.filter(isPinPoint) },
+	}),
+	preview: (question, withCorrect) => ({ answers: [], ...(withCorrect && { pin: question.pin }) }),
+};
+
+export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = { choice, slider, pin };
 
 export const isQuestionType = (value: unknown): value is QuestionType => {
 	return typeof value === 'string' && Object.hasOwn(QUESTION_KINDS, value);

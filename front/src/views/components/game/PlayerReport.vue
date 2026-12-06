@@ -98,7 +98,7 @@ const timeRatio = (entry: PlayerAnswerDetail): number => {
 						<AppIcon class="mark" :name="entry.isCorrect ? 'check' : 'cross'" />
 						{{ t('report.yourAnswer') }} <em>{{ entry.answer ?? t('common.noAnswer') }}</em>
 					</span>
-					<span v-if="!entry.isCorrect" class="line muted">
+					<span v-if="!entry.isCorrect && entry.correctAnswer" class="line muted">
 						{{ t('report.correctAnswer') }} <em>{{ entry.correctAnswer }}</em>
 					</span>
 					<span v-if="entry.timeMs !== null" class="time">

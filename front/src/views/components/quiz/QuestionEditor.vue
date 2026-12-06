@@ -28,7 +28,7 @@ const kind = computed(() => kindOf(question.value.type));
 const picking = ref(false);
 
 // Fields of the types left behind, so switching back and forth loses nothing until the page is left.
-const stash: Partial<Record<QuestionType, Pick<QuestionDraft, 'answers' | 'slider'>>> = {};
+const stash: Partial<Record<QuestionType, Pick<QuestionDraft, 'answers' | 'slider' | 'pin'>>> = {};
 
 // Mutates the draft in place: the editor keys questions by object identity (stable colour and animation).
 const setType = (type: QuestionType): void => {
@@ -36,10 +36,11 @@ const setType = (type: QuestionType): void => {
 	if (draft.type === type) {
 		return;
 	}
-	stash[draft.type] = { answers: draft.answers, slider: draft.slider };
+	stash[draft.type] = { answers: draft.answers, slider: draft.slider, pin: draft.pin };
 	delete draft.slider;
+	delete draft.pin;
 	const fields = stash[type] ?? QUESTION_KINDS[type].create();
-	Object.assign(draft, { type, answers: fields.answers }, fields.slider && { slider: fields.slider });
+	Object.assign(draft, { type, answers: fields.answers }, fields.slider && { slider: fields.slider }, fields.pin && { pin: fields.pin });
 };
 
 const pick = (type: QuestionType): void => {
@@ -90,7 +91,7 @@ const pick = (type: QuestionType): void => {
 			<textarea v-model="question.text" rows="2" maxlength="300" required :placeholder="t('q.placeholder')"></textarea>
 		</label>
 
-		<QuestionImageField v-model="question.image" />
+		<QuestionImageField v-model="question.image" :required="kind.needsImage" />
 
 		<div class="settings">
 			<label>

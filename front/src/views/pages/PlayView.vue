@@ -11,7 +11,7 @@ import AnswerPad from '@/views/components/play/AnswerPad.vue';
 import MessageScreen from '@/views/components/game/MessageScreen.vue';
 import RevealScreen from '@/views/components/play/RevealScreen.vue';
 import EndScreen from '@/views/components/play/EndScreen.vue';
-import type { ClientMessage, PlayerState } from '@/interfaces/Game/GameInterface';
+import type { ClientMessage, Guess, PlayerState } from '@/interfaces/Game/GameInterface';
 import type { Profile } from '@/interfaces/User/UserInterface';
 import { GameSocket } from '@/utils/GameSocket';
 import { auth, currentProfile, guestProfile, setPendingClaim } from '@/utils/Auth';
@@ -142,8 +142,8 @@ if (sessionStorage.getItem(tokenKey)) {
 
 onBeforeUnmount(leave);
 
-// index = the answer index or the slider guess, depending on the question type.
-const answer = (value: number): void => {
+// index = the answer index, the slider guess or the pin, depending on the question type.
+const answer = (value: Guess): void => {
 	socket?.send({ type: 'answer', index: value });
 };
 

@@ -18,7 +18,7 @@ import PlayersModal from '@/views/components/host/PlayersModal.vue';
 import RemoteControl from '@/views/components/host/RemoteControl.vue';
 import RemoteModal from '@/views/components/host/RemoteModal.vue';
 import type { RevealMode } from '@/interfaces/Quiz/QuizInterface';
-import type { HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
+import type { Guess, HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
 import { GameSocket } from '@/utils/GameSocket';
 import { api } from '@/utils/API';
 import { auth } from '@/utils/Auth';
@@ -68,7 +68,7 @@ const next = (): void => socket.send({ type: 'next' });
 const togglePause = (): void => socket.send({ type: 'pause', paused: !state.value?.paused });
 // This device takes the board; the one showing it until now becomes a remote.
 const showHere = (): void => socket.send({ type: 'display' });
-const judge = (index: number | null): void => socket.send({ type: 'judge', index });
+const judge = (index: Guess | null): void => socket.send({ type: 'judge', index });
 const addPlayer = (nickname: string): void => socket.send({ type: 'add-player', nickname, avatar: randomBase() });
 const sendSettings = (settings: { revealMode: RevealMode; countdown: number; hideAnswers: boolean }): void => socket.send({ type: 'settings', ...settings });
 

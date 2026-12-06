@@ -6,7 +6,7 @@ import UnitInput from '@/views/components/utils/form/UnitInput.vue';
 import type { MessageKey } from '@/locales/en';
 import { LOCALES, t } from '@/i18n';
 import { buildAiPrompt, type AiPromptOptions } from '@/utils/AiPrompt';
-import { QUESTION_KINDS, QUESTION_TYPES } from '@/utils/QuestionKinds';
+import { AI_TYPES, QUESTION_KINDS } from '@/utils/QuestionKinds';
 import type { QuestionType } from '@/interfaces/Quiz/QuizInterface';
 
 const props = defineProps<{
@@ -71,7 +71,7 @@ const toggleType = (type: QuestionType): void => {
 					<span>{{ t('dash.ai.types') }}<InfoTip :text="t('dash.ai.typesInfo')" /></span>
 					<div class="types" role="group" :aria-label="t('dash.ai.types')">
 						<button
-							v-for="type in QUESTION_TYPES"
+							v-for="type in AI_TYPES"
 							:key="type"
 							type="button"
 							class="type"

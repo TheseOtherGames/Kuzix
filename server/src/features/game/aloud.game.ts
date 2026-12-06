@@ -57,7 +57,7 @@ export class AloudGame extends Game {
 	}
 
 	// index null = the player gave no answer: the question closes with nothing scored.
-	judge(index: number | null): void {
+	judge(index: unknown): void {
 		const player = this.turnPlayer();
 		if (!player || this.paused || this.phase !== 'question') {
 			return;

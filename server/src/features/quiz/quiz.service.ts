@@ -451,8 +451,9 @@ export const listRuns = async (quizId: number): Promise<Run[]> => {
 	);
 
 	// Positions, not ids: the front matches them with the quiz it already loaded (editing a played quiz wipes its answers).
-	const answers = await pool.query<RunAnswer & { playerId: number }>(
+	const answers = await pool.query<Omit<RunAnswer, 'pin'> & { playerId: number; pinX: number | null; pinY: number | null }>(
 		`SELECT pa.player_id AS "playerId", qu.position AS question, a.position AS answer, pa.value, pa.is_correct AS "isCorrect",
+			pa.pin_x AS "pinX", pa.pin_y AS "pinY",
 			pa.time_ms AS "timeMs", pa.points
 		FROM player_answers pa
 		JOIN questions qu ON qu.id = pa.question_id
@@ -465,7 +466,9 @@ export const listRuns = async (quizId: number): Promise<Run[]> => {
 		...run,
 		players: players.rows.filter((player) => player.runId === run.id).map(({ runId, ...player }) => ({
 			...player,
-			answers: answers.rows.filter((row) => row.playerId === player.id).map(({ playerId, ...row }) => row),
+			answers: answers.rows.filter((row) => row.playerId === player.id).map(({
+				playerId, pinX, pinY, ...row
+			}) => ({ ...row, pin: pinX === null || pinY === null ? null : { x: pinX, y: pinY } })),
 		})),
 	}));
 };

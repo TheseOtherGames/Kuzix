@@ -5,7 +5,7 @@ import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
 import CountdownNumber from '@/views/components/game/CountdownNumber.vue';
 import TimerRing from '@/views/components/game/TimerRing.vue';
-import type { HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
+import type { Guess, HostState, PlayerPublic } from '@/interfaces/Game/GameInterface';
 import { kindOf } from '@/utils/QuestionKinds';
 import { t, tp } from '@/i18n';
 
@@ -17,7 +17,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-	next: []; pause: []; cancel: []; showHere: []; judge: [value: number | null]; join: []; settings: []; players: []; stop: [];
+	next: []; pause: []; cancel: []; showHere: []; judge: [value: Guess | null]; join: []; settings: []; players: []; stop: [];
 }>();
 
 const answeredCount = computed(() => props.state.players.filter((player) => player.answered).length);

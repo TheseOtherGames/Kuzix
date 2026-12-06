@@ -195,7 +195,7 @@ export const getStats = async (userId: number): Promise<UserStats> => {
 			count(pa.*) FILTER (WHERE pa.is_correct)::int AS correct
 		FROM players p
 		JOIN player_answers pa ON pa.player_id = p.id
-		WHERE p.user_id = $1 AND (pa.answer_id IS NOT NULL OR pa.value IS NOT NULL)`,
+		WHERE p.user_id = $1 AND (pa.answer_id IS NOT NULL OR pa.value IS NOT NULL OR pa.pin_x IS NOT NULL)`,
 		[userId],
 	);
 
@@ -204,14 +204,16 @@ export const getStats = async (userId: number): Promise<UserStats> => {
 
 // Includes unanswered questions of the run's quiz so the player sees what they missed.
 // Texts per question type: choice from answers, slider from the guessed value and its correct range (a new type adds its own coalesce branch).
+// Pin: the spot as "x%, y%" of the picture; it has no correct answer text (the report hides an empty one).
 export const getPlayerAnswers = async (playerId: number): Promise<PlayerAnswerDetail[]> => {
 	const { rows } = await pool.query<PlayerAnswerDetail>(
-		`SELECT qu.text AS question, coalesce(a.text, pa.value::text) AS answer, coalesce(pa.is_correct, false) AS "isCorrect",
+		`SELECT qu.text AS question, coalesce(a.text, pa.value::text, round(pa.pin_x * 100) || '%, ' || round(pa.pin_y * 100) || '%') AS answer, coalesce(pa.is_correct, false) AS "isCorrect",
 			coalesce(pa.points, 0) AS points, pa.time_ms AS "timeMs",
 			qu.time_limit AS "timeLimit", qu.difficulty * $2 AS "maxPoints",
 			coalesce(
 				(SELECT string_agg(ca.text, ' / ' ORDER BY ca.position) FROM answers ca WHERE ca.question_id = qu.id AND ca.is_correct),
-				CASE WHEN s.correct_min = s.correct_max THEN s.correct_min::text ELSE s.correct_min || ' - ' || s.correct_max END
+				CASE WHEN s.correct_min = s.correct_max THEN s.correct_min::text ELSE s.correct_min || ' - ' || s.correct_max END,
+				''
 			) AS "correctAnswer"
 		FROM players p
 		JOIN runs r ON r.id = p.run_id

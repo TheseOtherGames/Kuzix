@@ -51,7 +51,7 @@ const seconds = (totalMs: number, count: number): string => (count ? t('report.s
 const isAloud = (player: RunPlayer): boolean => runOf.get(player.id)?.mode === 'aloud';
 const isAsked = (player: RunPlayer, questionIndex: number): boolean => !isAloud(player) || player.answers.some((entry) => entry.question === questionIndex);
 const askedCount = (player: RunPlayer): number => (isAloud(player) ? player.answers.length : questions.value.length);
-const isGiven = (entry: RunAnswer): boolean => entry.answer !== null || entry.value !== null;
+const isGiven = (entry: RunAnswer): boolean => entry.answer !== null || entry.value !== null || entry.pin !== null;
 const givenOf = (player: RunPlayer): RunAnswer[] => player.answers.filter(isGiven);
 const timeOf = (player: RunPlayer): number => givenOf(player).reduce((sum, entry) => sum + entry.timeMs, 0);
 

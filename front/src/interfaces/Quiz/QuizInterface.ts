@@ -11,7 +11,7 @@ export interface AnswerDraft {
 }
 
 // How a question is asked and judged (server: question.kinds.ts).
-export type QuestionType = 'choice' | 'slider';
+export type QuestionType = 'choice' | 'slider' | 'pin';
 
 // Players guess a value in [min, max] (by step); right inside [correctMin, correctMax] (equal = one exact value).
 export interface SliderSettings {
@@ -22,7 +22,18 @@ export interface SliderSettings {
 	correctMax: number;
 }
 
-// answers is empty for types without answers (slider); slider is set on slider questions only.
+// A spot on the question picture, as fractions of its width (x) and height (y), 0 to 1.
+export interface PinPoint {
+	x: number;
+	y: number;
+}
+
+// Players drop a pin on the picture; right inside `area`, a polygon (3+ points, joined in order, last one back to the first).
+export interface PinSettings {
+	area: PinPoint[];
+}
+
+// answers is empty for types without answers (slider, pin); slider/pin are set on their own type only.
 export interface QuestionDraft {
 	type: QuestionType;
 	text: string;
@@ -30,7 +41,8 @@ export interface QuestionDraft {
 	difficulty: number;
 	answers: AnswerDraft[];
 	slider?: SliderSettings;
-	// Hash for /api/images/:hash (utils/Images.ts); missing or null = no picture.
+	pin?: PinSettings;
+	// Hash for /api/images/:hash (utils/Images.ts); missing or null = no picture (required for pin).
 	image?: string | null;
 }
 
@@ -91,6 +103,8 @@ export interface QuestionPreview {
 	correct?: number[];
 	// The correct range (correctMin/correctMax) only comes for admins, like `correct`.
 	slider?: Partial<SliderSettings>;
+	// The area only comes for admins too.
+	pin?: Partial<PinSettings>;
 }
 
 export interface PublicQuiz {
@@ -137,6 +151,8 @@ export interface RunAnswer {
 	answer: number | null;
 	// Slider guess.
 	value: number | null;
+	// Pin dropped on the picture.
+	pin: PinPoint | null;
 	isCorrect: boolean;
 	timeMs: number;
 	points: number;

@@ -1,4 +1,4 @@
-import type { GameMode, QuestionType, RevealMode, SliderSettings } from '@/interfaces/Quiz/QuizInterface';
+import type { GameMode, PinPoint, QuestionType, RevealMode, SliderSettings } from '@/interfaces/Quiz/QuizInterface';
 
 export type GamePhase = 'lobby' | 'countdown' | 'question' | 'reveal' | 'end';
 
@@ -10,6 +10,9 @@ export interface CountdownState {
 
 // What players see of a slider while the question runs (the correct range comes with the reveal).
 export type SliderRange = Pick<SliderSettings, 'min' | 'max' | 'step'>;
+
+// What a player sends: choice = answer index, slider = guessed value, pin = spot on the picture.
+export type Guess = number | PinPoint;
 
 export interface PlayerPublic {
 	id: number;
@@ -50,7 +53,7 @@ export interface HostState {
 		image: string | null;
 		timeLimit: number;
 		difficulty: number;
-		/** Empty for types without answers (slider). */
+		/** Empty for types without answers (slider, pin). */
 		answers: string[];
 		slider?: SliderRange;
 		remainingMs: number;
@@ -65,6 +68,11 @@ export interface HostState {
 			correctMin: number;
 			correctMax: number;
 			guesses: number[];
+		};
+		/** Pin: the right area and every pin dropped. */
+		pin?: {
+			area: PinPoint[];
+			pins: PinPoint[];
 		};
 	} | null;
 }
@@ -90,12 +98,13 @@ export interface PlayerState {
 		type: QuestionType;
 		answersCount: number;
 		slider?: SliderRange;
+		/** Pin: the picture to drop the pin on (the only type that shows it on phones); null otherwise. */
+		image: string | null;
 		timeLimit: number;
 		remainingMs: number;
 		cancelled: boolean;
 	} | null;
-	/** Choice: the answer index; slider: the guessed value. */
-	myAnswer: number | null;
+	myAnswer: Guess | null;
 	/** The closest player with a higher score, when scores are visible; null when leading. */
 	ahead: {
 		nickname: string;
@@ -120,11 +129,10 @@ export type ClientMessage =
 	| { type: 'cancel-question' }
 	| { type: 'profile'; nickname: string; avatar: string }
 	| { type: 'kick'; playerId: number }
-	/** index = the answer index (choice) or the guessed value (slider). */
-	| { type: 'answer'; index: number }
+	| { type: 'answer'; index: Guess }
 	| { type: 'add-player'; nickname: string; avatar: string }
 	/** Same meaning as `answer`; null = no answer. */
-	| { type: 'judge'; index: number | null };
+	| { type: 'judge'; index: Guess | null };
 
 export type ServerMessage =
 	| { type: 'host-state'; state: HostState }

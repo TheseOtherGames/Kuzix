@@ -20,9 +20,15 @@ This needs `server/.env` (copy it from `server/.env.example`) with `POSTGRES_USE
 **First run `lsof -i :3000 -sTCP:LISTEN`.** The user often has `npm run dev` running; if :3000 is taken, the test server fails with `EADDRINUSE` and a script hitting :3000 silently talks to the user's dev server and DB. In that case start the test server on `PORT=3001` and point the script there (the Vite proxy still targets :3000). For browser checks, run Vite from a scratchpad config that reuses the real one and repoints the proxy:
 
 ```js
+// <scratchpad>/vite.test.config.mjs (.mjs: a .ts there is loaded as CommonJS). The real config is a function: call it, don't spread it.
 import base from '<repo>/front/vite.config.ts';
-export default { ...base, server: { proxy: { '/api': 'http://localhost:3001', '/ws': { target: 'ws://localhost:3001', ws: true } } } };
+export default (env) => {
+	const config = base(env);
+	return { ...config, server: { ...config.server, proxy: { '/api': 'http://localhost:3001', '/ws': { target: 'ws://localhost:3001', ws: true } } } };
+};
 ```
+
+Check :3000 again right before each scripted run, not only at the start of the session: the user may start `npm run dev` in between, and a script pointed at :3000 then writes to their dev database.
 
 Navigating a DevTools-driven page away does **not** close its WebSockets unless the page closes them on `pagehide`: Chrome's back/forward cache freezes the page with sockets open. `GameSocket` handles this; keep it in mind when a test expects a disconnect.
 

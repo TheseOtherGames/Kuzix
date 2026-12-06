@@ -1,0 +1,15 @@
+<!-- Copyright (c) 2026 TheseOtherGames. All rights reserved. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+	<g fill="#2a2238" stroke="#2a2238" stroke-width="6" stroke-linejoin="round">
+		<ellipse cx="50" cy="84" rx="20" ry="7"/>
+		<path d="M50 80C38 64 24 52 24 36A26 26 0 0 1 76 36C76 52 62 64 50 80Z"/>
+	</g>
+	<g fill="#9ff0e6">
+		<ellipse cx="50" cy="84" rx="20" ry="7"/>
+	</g>
+	<g fill="#ff3d71">
+		<path d="M50 80C38 64 24 52 24 36A26 26 0 0 1 76 36C76 52 62 64 50 80Z"/>
+	</g>
+	<circle cx="50" cy="36" r="10" fill="#fff" stroke="#2a2238" stroke-width="4"/>
+	<path d="M33 28a18 18 0 0 1 8-9" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+</svg>

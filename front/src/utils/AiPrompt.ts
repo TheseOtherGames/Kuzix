@@ -1,7 +1,7 @@
 import type { QuestionType, QuizDraft } from '@/interfaces/Quiz/QuizInterface';
 import type { MessageKey } from '@/locales/en';
 import { locale, t, tp } from '@/i18n';
-import { QUESTION_KINDS, QUESTION_TYPES } from '@/utils/QuestionKinds';
+import { AI_TYPES, QUESTION_KINDS } from '@/utils/QuestionKinds';
 
 export type AiPromptOptions = {
 	topic: string;
@@ -27,7 +27,7 @@ const clamp = (value: number, min: number, max: number, fallback: number): numbe
 // The form fills the {params}; the rules stay in sync with the server's parseQuizInput (and question.kinds.ts per type).
 export const buildAiPrompt = (ai: AiPromptOptions, maxQuestions: number): string => {
 	// Registry order, unknown or duplicate entries dropped; never empty.
-	const types = QUESTION_TYPES.filter((type) => ai.types.includes(type));
+	const types = AI_TYPES.filter((type) => ai.types.includes(type));
 	const used = types.length ? types : ['choice' as const];
 	const answers = clamp(ai.answers, 2, 6, 4);
 	const correctMin = clamp(ai.correctMin, 1, answers, 1);
@@ -49,14 +49,14 @@ export const buildAiPrompt = (ai: AiPromptOptions, maxQuestions: number): string
 		difficulty: ai.difficulty ? `${ai.difficulty} (${t(`q.level.${ai.difficulty}` as MessageKey)})` : t('dash.ai.mixed'),
 		language: t(`dash.ai.lang.${ai.language}` as MessageKey),
 	});
-	const rules = used.map((type) => t(QUESTION_KINDS[type].aiRules, params)).join('\n');
+	const rules = used.map((type) => t(QUESTION_KINDS[type].aiRules!, params)).join('\n');
 	const notes = ai.notes.trim() ? `\n${t('dash.ai.notesLine', { notes: ai.notes.trim() })}` : '';
 	// The JSON example is kept out of i18n: its braces would be read as {params}.
 	const example: QuizDraft = {
 		title: 'Quiz title',
 		revealMode: 'question',
 		countdown: 3,
-		questions: used.map((type) => QUESTION_KINDS[type].aiExample),
+		questions: used.map((type) => QUESTION_KINDS[type].aiExample!),
 	};
 
 	return `${prompt}\n${rules}${notes}\n\n${JSON.stringify(example, null, 2)}`;
