@@ -24,13 +24,13 @@ import {assignNewCode,
 	setPublic,
 	updateQuiz} from './quiz.service';
 import { findUserById, getPlayerAnswers } from '../user/user.service';
-import { limitCap } from '../user/roles';
+import type { PlanLimits } from '../user/user.types';
 import { abortGame, games } from '../game/game.registry';
 
 export const quizRouter = Router();
 
-const maxQuestions = async (userId: number): Promise<number> => {
-	return limitCap((await findUserById(userId))!.limits.maxQuestions);
+const limitsOf = async (userId: number): Promise<PlanLimits> => {
+	return (await findUserById(userId))!.limits;
 };
 
 // The library is readable without an account; copying needs one.
@@ -61,7 +61,7 @@ quizRouter.get('/', async (req, res) => {
 });
 
 quizRouter.post('/', async (req, res) => {
-	const uid = await createQuiz(req.userId!, parseQuizInput(req.body, await maxQuestions(req.userId!)));
+	const uid = await createQuiz(req.userId!, parseQuizInput(req.body, await limitsOf(req.userId!)));
 	res.status(201).json({ uid });
 });
 
@@ -71,7 +71,7 @@ quizRouter.get('/:id', requireQuizOwner, async (req, res) => {
 });
 
 quizRouter.put('/:id', requireQuizOwner, async (req, res) => {
-	await updateQuiz(req.quiz!, parseQuizInput(req.body, await maxQuestions(req.userId!)));
+	await updateQuiz(req.quiz!, parseQuizInput(req.body, await limitsOf(req.userId!)));
 	res.status(204).end();
 });
 

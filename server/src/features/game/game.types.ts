@@ -11,8 +11,9 @@ export interface CountdownState {
 // What players see of a slider while the question runs (the correct range comes with the reveal).
 export type SliderRange = Pick<SliderSettings, 'min' | 'max' | 'step'>;
 
-// What a player sends: choice = answer index, slider = guessed value, pin = spot on the picture.
-export type Guess = number | PinPoint;
+// What a player sends: choice = answer index, slider = guessed value, pin = spot on the picture,
+// reorder = the item texts in the order chosen.
+export type Guess = number | PinPoint | string[];
 
 export interface PlayerPublic {
 	id: number;
@@ -56,6 +57,8 @@ export interface HostState {
 		/** Empty for types without answers (slider, pin). */
 		answers: string[];
 		slider?: SliderRange;
+		/** Reorder: the items, shuffled. */
+		items?: string[];
 		remainingMs: number;
 		cancelled: boolean;
 	} | null;
@@ -73,6 +76,11 @@ export interface HostState {
 		pin?: {
 			area: PinPoint[];
 			pins: PinPoint[];
+		};
+		/** Reorder: the items in the right order and every order given (positions in `items`). */
+		reorder?: {
+			items: string[];
+			orders: number[][];
 		};
 	} | null;
 }
@@ -98,6 +106,8 @@ export interface PlayerState {
 		type: QuestionType;
 		answersCount: number;
 		slider?: SliderRange;
+		/** Reorder: the items, shuffled for this player (players need the texts to order them). */
+		items?: string[];
 		/** Pin: the picture to drop the pin on (the only type that shows it on phones); null otherwise. */
 		image: string | null;
 		timeLimit: number;

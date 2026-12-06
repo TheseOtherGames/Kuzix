@@ -13,6 +13,7 @@ export const LIMIT_COLUMNS: Record<keyof PlanLimits, string> = {
 	maxQuestions: 'max_questions',
 	maxQuizzes: 'max_quizzes',
 	maxPlayers: 'max_players',
+	maxReorderItems: 'max_reorder_items',
 };
 
 // One boolean roles column per admin section a role can open.

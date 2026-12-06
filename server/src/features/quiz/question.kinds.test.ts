@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { QUESTION_KINDS } from './question.kinds';
 import type { Question } from './quiz.types';
+import { PLANS } from '../user/plans';
 
 const base = {
 	id: 1,
@@ -13,7 +14,7 @@ const base = {
 
 test('choice: parse and judge', () => {
 	const { choice } = QUESTION_KINDS;
-	assert.throws(() => choice.parse({ answers: [{ text: 'a', isCorrect: false }, { text: 'b', isCorrect: false }] }, 'Q1'), /correct/);
+	assert.throws(() => choice.parse({ answers: [{ text: 'a', isCorrect: false }, { text: 'b', isCorrect: false }] }, 'Q1', PLANS.free), /correct/);
 	const question: Question = {
 		...base,
 		type: 'choice',
@@ -36,11 +37,11 @@ test('slider: parse, judge an exact value and a range', () => {
 		correctMin: 40,
 		correctMax: 60,
 	};
-	assert.deepEqual(slider.parse({ slider: settings }, 'Q1'), { answers: [], slider: settings });
-	assert.throws(() => slider.parse({ slider: { ...settings, correctMax: 101 } }, 'Q1'), /inside/);
-	assert.throws(() => slider.parse({ slider: { ...settings, max: 0 } }, 'Q1'), /below/);
-	assert.throws(() => slider.parse({ slider: { ...settings, step: 0.001 } }, 'Q1'), /step/);
-	assert.throws(() => slider.parse({}, 'Q1'), /numbers/);
+	assert.deepEqual(slider.parse({ slider: settings }, 'Q1', PLANS.free), { answers: [], slider: settings });
+	assert.throws(() => slider.parse({ slider: { ...settings, correctMax: 101 } }, 'Q1', PLANS.free), /inside/);
+	assert.throws(() => slider.parse({ slider: { ...settings, max: 0 } }, 'Q1', PLANS.free), /below/);
+	assert.throws(() => slider.parse({ slider: { ...settings, step: 0.001 } }, 'Q1', PLANS.free), /step/);
+	assert.throws(() => slider.parse({}, 'Q1', PLANS.free), /numbers/);
 
 	const range: Question = {
 		...base, type: 'slider', answers: [], slider: settings,
@@ -70,10 +71,10 @@ test('pin: parse needs a picture and an area, judge inside a concave shape', () 
 		{ x: 0.9, y: 0.9 },
 		{ x: 0.1, y: 0.9 },
 	];
-	assert.deepEqual(pin.parse({ image: 'a'.repeat(32), pin: { area } }, 'Q1'), { answers: [], pin: { area } });
-	assert.throws(() => pin.parse({ image: null, pin: { area } }, 'Q1'), /picture/);
-	assert.throws(() => pin.parse({ image: 'a'.repeat(32), pin: { area: area.slice(0, 2) } }, 'Q1'), /points/);
-	assert.throws(() => pin.parse({ image: 'a'.repeat(32), pin: { area: [...area, { x: 1.2, y: 0 }] } }, 'Q1'), /points/);
+	assert.deepEqual(pin.parse({ image: 'a'.repeat(32), pin: { area } }, 'Q1', PLANS.free), { answers: [], pin: { area } });
+	assert.throws(() => pin.parse({ image: null, pin: { area } }, 'Q1', PLANS.free), /picture/);
+	assert.throws(() => pin.parse({ image: 'a'.repeat(32), pin: { area: area.slice(0, 2) } }, 'Q1', PLANS.free), /points/);
+	assert.throws(() => pin.parse({ image: 'a'.repeat(32), pin: { area: [...area, { x: 1.2, y: 0 }] } }, 'Q1', PLANS.free), /points/);
 
 	const question: Question = {
 		...base, type: 'pin', image: 'a'.repeat(32), answers: [], pin: { area },
@@ -88,4 +89,97 @@ test('pin: parse needs a picture and an area, judge inside a concave shape', () 
 	assert.equal(pin.judge(question, { x: -0.1, y: 0.5 }), null);
 	assert.deepEqual(pin.reveal(question, [{ x: 0.3, y: 0.3 }, 2]).pin, { area, pins: [{ x: 0.3, y: 0.3 }] });
 	assert.deepEqual(pin.preview(question, false), { answers: [] });
+});
+
+test('reorder: parse, shuffle, judge an order', () => {
+	const { reorder } = QUESTION_KINDS;
+	const items = [
+		'The',
+		'cat',
+		'sat',
+		'down',
+	];
+	assert.deepEqual(reorder.parse({ reorder: { items: [' The ', 'cat'] } }, 'Q1', PLANS.free), { answers: [], reorder: { items: ['The', 'cat'] } });
+	assert.throws(() => reorder.parse({ reorder: { items: ['Alone'] } }, 'Q1', PLANS.free), /items/);
+	assert.throws(() => reorder.parse({ reorder: { items: ['A', ''] } }, 'Q1', PLANS.free), /items/);
+	assert.throws(() => reorder.parse({}, 'Q1', PLANS.free), /items/);
+	const seven = { reorder: { items: [
+		'1',
+		'2',
+		'3',
+		'4',
+		'5',
+		'6',
+		'7',
+	] } };
+	assert.throws(() => reorder.parse(seven, 'Q1', PLANS.free), /too many/);
+	assert.equal(reorder.parse(seven, 'Q1', { ...PLANS.free, maxReorderItems: -1 }).reorder?.items.length, 7);
+
+	const question: Question = {
+		...base, type: 'reorder', answers: [], reorder: { items },
+	};
+	const shown = reorder.view(question).items!;
+	assert.notDeepEqual(shown, items);
+	assert.deepEqual([...shown].sort(), [...items].sort());
+	assert.deepEqual(reorder.view(question).items, shown);
+	assert.deepEqual(reorder.judge(question, items), {
+		correct: true,
+		answerId: null,
+		value: null,
+		pin: null,
+		order: [
+			0,
+			1,
+			2,
+			3,
+		],
+	});
+	assert.equal(reorder.judge(question, [...items].reverse())?.correct, false);
+	assert.equal(reorder.judge(question, [
+		'The',
+		'The',
+		'cat',
+		'sat',
+	]), null);
+	assert.equal(reorder.judge(question, ['The', 'cat', 'sat']), null);
+	assert.equal(reorder.judge(question, [
+		0,
+		1,
+		2,
+		3,
+	]), null);
+	assert.equal(reorder.judge(question, 1), null);
+	// Equal texts are interchangeable.
+	const twice: Question = { ...question, reorder: { items: ['a', 'b', 'a'] } };
+	assert.deepEqual(reorder.judge(twice, ['a', 'b', 'a'])?.order, [0, 1, 2]);
+	// Each player gets their own shuffle, never the right one.
+	const long: Question = { ...question,
+		reorder: { items: [
+			'1',
+			'2',
+			'3',
+			'4',
+			'5',
+			'6',
+		] } };
+	const seen = Array.from({ length: 20 }, (_, seed) => reorder.view(long, seed).items!.join());
+	assert.ok(new Set(seen).size > 10);
+	assert.ok(!seen.includes('1,2,3,4,5,6'));
+	assert.deepEqual(reorder.view(long, 7), reorder.view(long, 7));
+	const reversed = [...items].reverse();
+	assert.deepEqual(reorder.reveal(question, [items, reversed, 2]).reorder?.orders, [
+		[
+			0,
+			1,
+			2,
+			3,
+		],
+		[
+			3,
+			2,
+			1,
+			0,
+		],
+	]);
+	assert.deepEqual(reorder.preview(question, false).reorder?.items, shown);
 });

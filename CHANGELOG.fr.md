@@ -3,8 +3,13 @@
 ## 0.8.9 - 2026-12-06
 - [feat] Questions à épingle : placez une épingle sur l'image
 - [feat] Les joueurs peuvent faire glisser leur épingle pour l'ajuster
+- [feat] Questions de remise en ordre : replacez les mots mélangés
+- [feat] Chaque joueur reçoit son propre mélange
+- [feat] Les joueurs font glisser les éléments dans l'ordre
+- [feat] Limite de rôle pour les éléments à ordonner (6 par défaut)
 - [fix] Les exports de quiz gardent les images des questions
 - [style] Les questions à épingle indiquent que l'image est obligatoire
+- [style] Les éléments à ordonner ont des tuiles colorées
 
 ## 0.8.8 - 2026-12-05
 - [perf] Le fond animé ne surcharge plus le processeur

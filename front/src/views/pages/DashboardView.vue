@@ -109,7 +109,7 @@ const exportQuiz = (summary: QuizSummary): Promise<void> => run(async () => {
 		revealMode: quiz.revealMode,
 		countdown: quiz.countdown,
 		questions: quiz.questions.map(({
-			type, text, timeLimit, difficulty, answers, slider, pin, image,
+			type, text, timeLimit, difficulty, answers, slider, pin, reorder, image,
 		}) => ({
 			type,
 			text,
@@ -118,6 +118,7 @@ const exportQuiz = (summary: QuizSummary): Promise<void> => run(async () => {
 			answers: answers.map((answer) => ({ text: answer.text, isCorrect: answer.isCorrect })),
 			slider,
 			pin,
+			reorder,
 			image,
 		})),
 	};

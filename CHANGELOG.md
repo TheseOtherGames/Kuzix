@@ -3,8 +3,13 @@
 ## 0.8.9 - 2026-12-06
 - [feat] Pin questions: players drop a pin on the picture
 - [feat] Players can drag their pin to adjust it
+- [feat] Reorder questions: put shuffled words back in order
+- [feat] Each player gets their own shuffle
+- [feat] Players drag the items into order
+- [feat] Role limit for items per reorder question (6 by default)
 - [fix] Quiz exports keep question pictures
 - [style] Pin questions mark the picture as required
+- [style] Reorder items get colourful tiles
 
 ## 0.8.8 - 2026-12-05
 - [perf] Animated background no longer burns CPU

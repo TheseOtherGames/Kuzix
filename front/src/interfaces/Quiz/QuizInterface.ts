@@ -11,7 +11,7 @@ export interface AnswerDraft {
 }
 
 // How a question is asked and judged (server: question.kinds.ts).
-export type QuestionType = 'choice' | 'slider' | 'pin';
+export type QuestionType = 'choice' | 'slider' | 'pin' | 'reorder';
 
 // Players guess a value in [min, max] (by step); right inside [correctMin, correctMax] (equal = one exact value).
 export interface SliderSettings {
@@ -33,6 +33,11 @@ export interface PinSettings {
 	area: PinPoint[];
 }
 
+// Players put the items back in order (shown shuffled); right only when every item is in its place. `items` = the right order.
+export interface ReorderSettings {
+	items: string[];
+}
+
 // answers is empty for types without answers (slider, pin); slider/pin are set on their own type only.
 export interface QuestionDraft {
 	type: QuestionType;
@@ -42,6 +47,7 @@ export interface QuestionDraft {
 	answers: AnswerDraft[];
 	slider?: SliderSettings;
 	pin?: PinSettings;
+	reorder?: ReorderSettings;
 	// Hash for /api/images/:hash (utils/Images.ts); missing or null = no picture (required for pin).
 	image?: string | null;
 }
@@ -105,6 +111,8 @@ export interface QuestionPreview {
 	slider?: Partial<SliderSettings>;
 	// The area only comes for admins too.
 	pin?: Partial<PinSettings>;
+	// Shuffled, in the right order only for admins.
+	reorder?: ReorderSettings;
 }
 
 export interface PublicQuiz {
@@ -153,6 +161,8 @@ export interface RunAnswer {
 	value: number | null;
 	// Pin dropped on the picture.
 	pin: PinPoint | null;
+	// Reorder: the order given, as positions in the right order ([0, 1, 2…] = right).
+	order: number[] | null;
 	isCorrect: boolean;
 	timeMs: number;
 	points: number;

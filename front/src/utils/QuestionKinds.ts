@@ -11,7 +11,7 @@
 // - reveal   { state: HostState, question: HostQuestion }                                                     centre of the board at reveal
 // - remote   { state: HostState, question: HostQuestion, judging }        → judge(value | null)               host phone remote
 // - pad      { question: PlayerQuestion }                                  → answer(value)                    player phone
-// value = what the server judges (Guess): answer index, slider value or pin point.
+// value = what the server judges (Guess): answer index, slider value, pin point or reorder texts.
 // - stats    { question: QuestionDraft, given: RunAnswer[] }                                                  results, one question
 // - preview  { question: QuestionPreview }                                                                    library / admin preview
 import type { Component } from 'vue';
@@ -20,6 +20,7 @@ import type { QuestionDraft, QuestionType, RunAnswer } from '@/interfaces/Quiz/Q
 import type { MessageKey } from '@/locales/en';
 import { formatValue, isInRange, sliderProblem, DEFAULT_SLIDER } from '@/utils/Slider';
 import { formatPin, isInArea, pinProblem } from '@/utils/Pin';
+import { isRightOrder, orderText, reorderProblem } from '@/utils/Reorder';
 import ChoiceFields from '@/views/components/questions/choice/ChoiceFields.vue';
 import ChoiceBoard from '@/views/components/questions/choice/ChoiceBoard.vue';
 import ChoiceReveal from '@/views/components/questions/choice/ChoiceReveal.vue';
@@ -41,6 +42,13 @@ import PinRemote from '@/views/components/questions/pin/PinRemote.vue';
 import PinPad from '@/views/components/questions/pin/PinPad.vue';
 import PinStats from '@/views/components/questions/pin/PinStats.vue';
 import PinPreview from '@/views/components/questions/pin/PinPreview.vue';
+import ReorderFields from '@/views/components/questions/reorder/ReorderFields.vue';
+import ReorderBoard from '@/views/components/questions/reorder/ReorderBoard.vue';
+import ReorderReveal from '@/views/components/questions/reorder/ReorderReveal.vue';
+import ReorderRemote from '@/views/components/questions/reorder/ReorderRemote.vue';
+import ReorderPad from '@/views/components/questions/reorder/ReorderPad.vue';
+import ReorderStats from '@/views/components/questions/reorder/ReorderStats.vue';
+import ReorderPreview from '@/views/components/questions/reorder/ReorderPreview.vue';
 
 const DEFAULT_ANSWERS = 4;
 
@@ -55,7 +63,7 @@ export interface QuestionKind {
 	// The question picture is required (and shown on phones): the editor drops "optional" and the Remove button.
 	needsImage: boolean;
 	// The type's own fields for a new question, or one switched to this type.
-	create: () => Pick<QuestionDraft, 'answers' | 'slider' | 'pin'>;
+	create: () => Pick<QuestionDraft, 'answers' | 'slider' | 'pin' | 'reorder'>;
 	// Checked before saving: the message to show (gets { n } = question number), or null.
 	problem: (question: QuestionDraft) => MessageKey | null;
 	// Aloud: what the turn player said was right (true), wrong (false) or nothing (null).
@@ -84,6 +92,11 @@ const SLIDER_PROBLEMS = {
 const PIN_PROBLEMS = {
 	image: 'editor.pinImage',
 	area: 'editor.pinArea',
+} as const;
+
+const REORDER_PROBLEMS = {
+	items: 'editor.reorderItems',
+	tooMany: 'editor.reorderTooMany',
 } as const;
 
 export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = {
@@ -188,6 +201,43 @@ export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = {
 		pad: PinPad,
 		stats: PinStats,
 		preview: PinPreview,
+	},
+	reorder: {
+		icon: 'reorder',
+		label: 'qtype.reorder',
+		hint: 'qtype.reorderHint',
+		padHint: 'play.reorder',
+		// The board must show the items: players need them to answer, even aloud.
+		hidesAnswers: false,
+		needsImage: false,
+		create: () => ({ answers: [], reorder: { items: ['', '', ''] } }),
+		problem: (question) => {
+			const problem = reorderProblem(question);
+
+			return problem && REORDER_PROBLEMS[problem];
+		},
+		verdict: (reveal) => {
+			const order = reveal.reorder?.orders[0];
+
+			return order === undefined ? null : isRightOrder(order, reveal.reorder!.items);
+		},
+		answerText: (question, entry) => (entry.order ? orderText(entry.order, question.reorder?.items ?? []) : ''),
+		aiRules: 'dash.ai.rules.reorder',
+		aiExample: {
+			type: 'reorder',
+			text: 'Put the words in order to make the proverb.',
+			timeLimit: 30,
+			difficulty: 2,
+			answers: [],
+			reorder: { items: ['Practice', 'makes', 'perfect'] },
+		},
+		editor: ReorderFields,
+		board: ReorderBoard,
+		reveal: ReorderReveal,
+		remote: ReorderRemote,
+		pad: ReorderPad,
+		stats: ReorderStats,
+		preview: ReorderPreview,
 	},
 };
 

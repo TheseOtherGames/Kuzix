@@ -21,7 +21,9 @@ const emit = defineEmits<{ close: []; saved: [] }>();
 
 const form = reactive({ name: '', icon: 'star', color: '#ffa07a' });
 // Empty field = the role keeps the plan value.
-const limits = reactive<Record<keyof PlanLimits, number | ''>>({ maxQuizzes: '', maxQuestions: '', maxPlayers: '' });
+const limits = reactive<Record<keyof PlanLimits, number | ''>>({
+	maxQuizzes: '', maxQuestions: '', maxPlayers: '', maxReorderItems: '',
+});
 const admin = ref<AdminSection[]>([]);
 const saving = ref(false);
 

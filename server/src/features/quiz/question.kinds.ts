@@ -2,6 +2,8 @@ import type pg from 'pg';
 import type { Guess, HostState } from '../game/game.types';
 import type { PinPoint, Question, QuestionInput, QuestionPreview, QuestionType, SliderSettings } from './quiz.types';
 import { assert } from '../../core/httpError';
+import type { PlanLimits } from '../user/user.types';
+import { limitCap } from '../user/roles';
 
 export const MIN_ANSWERS = 2;
 export const MAX_ANSWERS = 6;
@@ -10,9 +12,11 @@ const MAX_SLIDER_VALUE = 1e9;
 const MAX_SLIDER_STEPS = 10000;
 export const MIN_PIN_POINTS = 3;
 export const MAX_PIN_POINTS = 40;
+export const MIN_REORDER_ITEMS = 2;
+const MAX_REORDER_TEXT = 80;
 
 type Db = pg.Pool | pg.PoolClient;
-type TypeFields = Pick<QuestionInput, 'answers' | 'slider' | 'pin'>;
+type TypeFields = Pick<QuestionInput, 'answers' | 'slider' | 'pin' | 'reorder'>;
 
 // How a player's answer is saved (player_answers row).
 export interface JudgedAnswer {
@@ -20,26 +24,29 @@ export interface JudgedAnswer {
 	answerId: number | null;
 	value: number | null;
 	pin: PinPoint | null;
+	// Reorder: positions in the right order, in the order given (what is saved; the game keeps the texts sent).
+	order?: number[];
 }
 
 // Everything that depends on the question type. Adding a type: extend QuestionType (both copies + the schema CHECK),
 // add its optional settings block to QuestionInput if it needs one (+ its table), and a kind below.
 // Outside this file, only the SQL texts of a player's report (getPlayerAnswers) know the types.
 export interface QuestionKind {
-	// Validates the type's own fields of a question body; `label` prefixes the error messages.
-	parse(question: Partial<QuestionInput>, label: string): TypeFields;
+	// Validates the type's own fields of a question body; `label` prefixes the error messages. `limits` = the author's.
+	parse(question: Partial<QuestionInput>, label: string, limits: PlanLimits): TypeFields;
 	insert(db: pg.PoolClient, questionId: number, question: QuestionInput): Promise<void>;
 	// The type's own fields of this quiz's questions, by question id.
 	load(db: Db, quizId: number): Promise<Map<number, Partial<Question>>>;
-	// A player's answer as sent (choice: answer index, slider: guessed value, pin: point); null = not a valid answer.
+	// A player's answer as sent (see Guess); null = not a valid answer.
 	judge(question: Question, answer: unknown): JudgedAnswer | null;
 	// What anyone may see while the question runs (players only get answers.length, never the texts).
-	view(question: Question): Pick<NonNullable<HostState['question']>, 'answers' | 'slider'>;
+	// `seed` = the player's id (0 for the host), for types that shuffle per player so neighbours see different orders.
+	view(question: Question, seed?: number): Pick<NonNullable<HostState['question']>, 'answers' | 'slider' | 'items'>;
 	// Players need the question picture on their phone (pin); otherwise it only shows on the host board.
 	phoneImage: boolean;
 	// `given` = every valid answer given to this question.
 	reveal(question: Question, given: Guess[]): NonNullable<HostState['reveal']>;
-	preview(question: Question, withCorrect: boolean): Pick<QuestionPreview, 'answers' | 'correct' | 'slider' | 'pin'>;
+	preview(question: Question, withCorrect: boolean): Pick<QuestionPreview, 'answers' | 'correct' | 'slider' | 'pin' | 'reorder'>;
 }
 
 export const isString = (value: unknown, max: number): value is string => {
@@ -264,7 +271,118 @@ const pin: QuestionKind = {
 	preview: (question, withCorrect) => ({ answers: [], ...(withCorrect && { pin: question.pin }) }),
 };
 
-export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = { choice, slider, pin };
+// mulberry32: a tiny seeded generator, so a shuffle is the same on every call.
+const seededRandom = (seed: number): (() => number) => {
+	let state = seed;
+
+	return () => {
+		state = (state + 0x6d2b79f5) | 0;
+		let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+		mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+
+		return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+	};
+};
+
+// Positions of the items in the order one viewer sees them. Seeded by the question id and the viewer (player id, 0 for
+// the host), so every snapshot of a player agrees while each player, in each game, gets their own order.
+export const shuffledPositions = (question: Question, seed = 0): number[] => {
+	const { items } = question.reorder!;
+	const random = seededRandom(question.id ^ Math.imul(seed, 0x9e3779b1));
+	const positions = items.map((_, position) => position);
+	for (let index = positions.length - 1; index > 0; index -= 1) {
+		const other = Math.floor(random() * (index + 1));
+		[positions[index], positions[other]] = [positions[other], positions[index]];
+	}
+	// Never hand out the answer: a shuffle that reads right is turned by one.
+	if (positions.every((position, index) => items[position] === items[index])) {
+		positions.push(positions.shift()!);
+	}
+
+	return positions;
+};
+
+// Item positions for texts given in order; each text takes the first unused item with that text, so equal texts are
+// interchangeable. null = not exactly the items (missing, extra or unknown text).
+const orderOf = (items: string[], answer: unknown): number[] | null => {
+	if (!Array.isArray(answer) || answer.length !== items.length) {
+		return null;
+	}
+	const unused = items.map((_, position) => position);
+	const order: number[] = [];
+	for (const text of answer) {
+		const found = unused.findIndex((position) => items[position] === text);
+		if (found < 0) {
+			return null;
+		}
+		order.push(unused.splice(found, 1)[0]);
+	}
+
+	return order;
+};
+
+const shuffledItems = (question: Question, seed?: number): string[] => shuffledPositions(question, seed).map((position) => question.reorder!.items[position]);
+
+const reorder: QuestionKind = {
+	parse: (question, label, limits) => {
+		const items = question.reorder?.items;
+		assert(
+			Array.isArray(items) && items.length >= MIN_REORDER_ITEMS && items.every((item) => isString(item, MAX_REORDER_TEXT)),
+			`${label}: at least ${MIN_REORDER_ITEMS} items to order required (max ${MAX_REORDER_TEXT} characters each)`,
+		);
+		assert(items.length <= limitCap(limits.maxReorderItems), `${label}: too many items to order for your plan`);
+
+		return { answers: [], reorder: { items: items.map((item) => item.trim()) } };
+	},
+	insert: async (db, questionId, question) => {
+		await db.query(
+			`INSERT INTO question_reorder_items (question_id, position, text)
+			SELECT $1, item.position - 1, item.text FROM unnest($2::text[]) WITH ORDINALITY AS item(text, position)`,
+			[questionId, question.reorder!.items],
+		);
+	},
+	load: async (db, quizId) => {
+		const { rows } = await db.query<{ questionId: number; text: string }>(
+			`SELECT r.question_id AS "questionId", r.text
+			FROM question_reorder_items r JOIN questions q ON q.id = r.question_id
+			WHERE q.quiz_id = $1 ORDER BY r.question_id, r.position`,
+			[quizId],
+		);
+		const byQuestion = new Map<number, Partial<Question>>();
+		for (const { questionId, text } of rows) {
+			const fields = byQuestion.get(questionId) ?? { reorder: { items: [] } };
+			fields.reorder!.items.push(text);
+			byQuestion.set(questionId, fields);
+		}
+
+		return byQuestion;
+	},
+	// The answer is the item texts in the order given, so it does not depend on the shuffle that player saw (or the host,
+	// judging aloud).
+	judge: (question, answer) => {
+		const { items } = question.reorder!;
+		const order = orderOf(items, answer);
+
+		return order && {
+			correct: order.every((position, index) => items[position] === items[index]), answerId: null, value: null, pin: null, order,
+		};
+	},
+	view: (question, seed) => ({ answers: [], items: shuffledItems(question, seed) }),
+	phoneImage: false,
+	reveal: (question, given) => ({
+		correct: [],
+		counts: [],
+		reorder: { items: question.reorder!.items, orders: given.map((answer) => orderOf(question.reorder!.items, answer)).filter((order) => order !== null) },
+	}),
+	preview: (question, withCorrect) => ({
+		answers: [],
+		reorder: withCorrect ? question.reorder! : { items: shuffledItems(question) },
+	}),
+};
+
+export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = {
+	choice, slider, pin, reorder,
+};
 
 export const isQuestionType = (value: unknown): value is QuestionType => {
 	return typeof value === 'string' && Object.hasOwn(QUESTION_KINDS, value);

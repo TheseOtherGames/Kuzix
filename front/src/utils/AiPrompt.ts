@@ -2,6 +2,7 @@ import type { QuestionType, QuizDraft } from '@/interfaces/Quiz/QuizInterface';
 import type { MessageKey } from '@/locales/en';
 import { locale, t, tp } from '@/i18n';
 import { AI_TYPES, QUESTION_KINDS } from '@/utils/QuestionKinds';
+import { maxReorderItems } from '@/utils/Reorder';
 
 export type AiPromptOptions = {
 	topic: string;
@@ -35,6 +36,8 @@ export const buildAiPrompt = (ai: AiPromptOptions, maxQuestions: number): string
 	// Every type's rules get the same params; each one only uses its own.
 	const params = {
 		answers,
+		// No limit still asks for short lists: a phone shows them all at once.
+		reorderItems: Math.min(maxReorderItems(), 12),
 		correct: correctMin === correctMax
 			? tp('dash.ai.correctExact', correctMin)
 			: t('dash.ai.correctRange', { min: correctMin, max: correctMax }),

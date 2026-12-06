@@ -6,6 +6,7 @@ import { assert, HttpError, isUniqueViolation } from '../../core/httpError';
 import { MAX_TITLE_LENGTH, uniqueTitle } from './title';
 import { findUserById } from '../user/user.service';
 import { limitCap, readRole, roleColumns, type RoleRow } from '../user/roles';
+import type { PlanLimits } from '../user/user.types';
 import { isQuestionType, isString, QUESTION_KINDS } from './question.kinds';
 import { isImageHash } from '../image/image';
 import { assertImagesExist } from '../image/image.service';
@@ -22,7 +23,9 @@ const isIntBetween = (value: unknown, min: number, max: number): value is number
 	return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 };
 
-export const parseQuizInput = (body: unknown, maxQuestions: number): QuizInput => {
+// `limits` = the author's (plan + role).
+export const parseQuizInput = (body: unknown, limits: PlanLimits): QuizInput => {
+	const maxQuestions = limitCap(limits.maxQuestions);
 	const input = body as Partial<QuizInput> | null;
 	assert(input && isString(input.title, MAX_TITLE_LENGTH), 'Title is required (max 100 characters)');
 	assert(input.revealMode === 'question' || input.revealMode === 'end', 'Invalid reveal mode');
@@ -47,7 +50,7 @@ export const parseQuizInput = (body: unknown, maxQuestions: number): QuizInput =
 			timeLimit: question.timeLimit,
 			difficulty: question.difficulty,
 			image,
-			...QUESTION_KINDS[type].parse(question, label),
+			...QUESTION_KINDS[type].parse(question, label, limits),
 		};
 	});
 
@@ -453,7 +456,7 @@ export const listRuns = async (quizId: number): Promise<Run[]> => {
 	// Positions, not ids: the front matches them with the quiz it already loaded (editing a played quiz wipes its answers).
 	const answers = await pool.query<Omit<RunAnswer, 'pin'> & { playerId: number; pinX: number | null; pinY: number | null }>(
 		`SELECT pa.player_id AS "playerId", qu.position AS question, a.position AS answer, pa.value, pa.is_correct AS "isCorrect",
-			pa.pin_x AS "pinX", pa.pin_y AS "pinY",
+			pa.pin_x AS "pinX", pa.pin_y AS "pinY", pa.item_order AS "order",
 			pa.time_ms AS "timeMs", pa.points
 		FROM player_answers pa
 		JOIN questions qu ON qu.id = pa.question_id

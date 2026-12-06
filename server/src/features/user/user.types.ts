@@ -46,6 +46,8 @@ export interface PlanLimits {
 	maxQuizzes: number;
 	// Players per game, checked against the quiz owner's plan.
 	maxPlayers: number;
+	// Items of one reorder question.
+	maxReorderItems: number;
 }
 
 export interface OAuthProfile {

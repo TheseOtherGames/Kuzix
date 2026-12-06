@@ -3,7 +3,12 @@ import type { MessageKey } from '@/locales/en';
 import { t } from '@/i18n';
 
 // Every limit a role can override, in display order (keys of PlanLimits, see server user/roles.ts).
-export const ROLE_LIMITS: (keyof PlanLimits)[] = ['maxQuizzes', 'maxQuestions', 'maxPlayers'];
+export const ROLE_LIMITS: (keyof PlanLimits)[] = [
+	'maxQuizzes',
+	'maxQuestions',
+	'maxPlayers',
+	'maxReorderItems',
+];
 
 // Icons an admin can give a role: every system icon but the brand and flags.
 export const ROLE_ICONS = Object.keys(import.meta.glob('@/shared/icons/*.svg'))
@@ -22,6 +27,7 @@ export const ROLE_LIMIT_ICONS: Record<keyof PlanLimits, string> = {
 	maxQuizzes: 'folder',
 	maxQuestions: 'clipboard',
 	maxPlayers: 'players',
+	maxReorderItems: 'reorder',
 };
 
 // Admin panel pages, in drawer order. `area` is what a user needs to open one (see AdminArea).

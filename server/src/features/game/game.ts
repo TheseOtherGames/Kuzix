@@ -239,8 +239,8 @@ export class Game {
 			return;
 		}
 		const points = judged.correct ? this.points(Date.now() - this.questionStartedAt) : 0;
-		// The judged pin, not the raw object, so nothing extra the client sent is kept.
-		player.answers.set(this.index, { index: judged.pin ?? (index as number), points, correct: judged.correct });
+		// The judged pin, not the raw object, so nothing extra the client sent is kept (a valid reorder answer is only item texts).
+		player.answers.set(this.index, { index: judged.pin ?? (index as Guess), points, correct: judged.correct });
 		player.score += points;
 		this.saveAnswer(player, judged, points);
 		if (!this.closeQuestionIfAllAnswered()) {
@@ -254,10 +254,10 @@ export class Game {
 		this.persist(
 			'save answer',
 			`WITH saved AS (
-				INSERT INTO player_answers (player_id, question_id, answer_id, value, pin_x, pin_y, is_correct, time_ms, points)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+				INSERT INTO player_answers (player_id, question_id, answer_id, value, pin_x, pin_y, item_order, is_correct, time_ms, points)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 			)
-			UPDATE players SET score = score + $9 WHERE id = $1`,
+			UPDATE players SET score = score + $10 WHERE id = $1`,
 			[
 				player.id,
 				this.question.id,
@@ -265,6 +265,7 @@ export class Game {
 				answer?.value ?? null,
 				answer?.pin?.x ?? null,
 				answer?.pin?.y ?? null,
+				answer?.order ?? null,
 				answer?.correct ?? false,
 				Date.now() - this.questionStartedAt,
 				points,
@@ -495,7 +496,11 @@ export class Game {
 				cancelled: this.cancelled.has(this.index),
 			},
 			reveal: question && this.phase === 'reveal'
-				? kind!.reveal(question, [...this.players.values()].flatMap((player) => player.answers.get(this.index)?.index ?? []))
+				? kind!.reveal(question, [...this.players.values()].flatMap((player) => {
+					const answer = player.answers.get(this.index);
+
+					return answer ? [answer.index] : [];
+				}))
 				: null,
 		};
 	}
@@ -505,7 +510,7 @@ export class Game {
 		const question = this.inQuestion() ? this.question : null;
 		const myAnswer = question ? player.answers.get(this.index) : undefined;
 		const kind = question && QUESTION_KINDS[question.type];
-		const view = kind && kind.view(question);
+		const view = kind && kind.view(question, player.id);
 
 		return {
 			phase: this.phase,
@@ -528,6 +533,7 @@ export class Game {
 				type: question.type,
 				answersCount: view!.answers.length,
 				slider: view!.slider,
+				items: view!.items,
 				image: kind!.phoneImage ? question.image : null,
 				timeLimit: question.timeLimit,
 				remainingMs: this.remainingMs(),

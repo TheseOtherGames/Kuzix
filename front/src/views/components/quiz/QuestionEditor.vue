@@ -28,7 +28,7 @@ const kind = computed(() => kindOf(question.value.type));
 const picking = ref(false);
 
 // Fields of the types left behind, so switching back and forth loses nothing until the page is left.
-const stash: Partial<Record<QuestionType, Pick<QuestionDraft, 'answers' | 'slider' | 'pin'>>> = {};
+const stash: Partial<Record<QuestionType, Pick<QuestionDraft, 'answers' | 'slider' | 'pin' | 'reorder'>>> = {};
 
 // Mutates the draft in place: the editor keys questions by object identity (stable colour and animation).
 const setType = (type: QuestionType): void => {
@@ -36,11 +36,14 @@ const setType = (type: QuestionType): void => {
 	if (draft.type === type) {
 		return;
 	}
-	stash[draft.type] = { answers: draft.answers, slider: draft.slider, pin: draft.pin };
+	stash[draft.type] = {
+		answers: draft.answers, slider: draft.slider, pin: draft.pin, reorder: draft.reorder,
+	};
 	delete draft.slider;
 	delete draft.pin;
+	delete draft.reorder;
 	const fields = stash[type] ?? QUESTION_KINDS[type].create();
-	Object.assign(draft, { type, answers: fields.answers }, fields.slider && { slider: fields.slider }, fields.pin && { pin: fields.pin });
+	Object.assign(draft, { type, answers: fields.answers }, fields.slider && { slider: fields.slider }, fields.pin && { pin: fields.pin }, fields.reorder && { reorder: fields.reorder });
 };
 
 const pick = (type: QuestionType): void => {
