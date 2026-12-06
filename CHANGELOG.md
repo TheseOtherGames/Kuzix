@@ -1,15 +1,10 @@
 # Changelog
 
-## 0.8.11 - 2026-12-06
+## 0.8.9 - 2026-12-06
 - [feat] Drag the slider preview to set the right answer
-
-## 0.8.10 - 2026-12-06
 - [feat] Question pictures carry the Kuzix.fr logo as a watermark
 - [feat] Upload larger pictures, up to 2 MB
 - [feat] Pictures are only sent when the quiz is saved
-- [perf] Pictures are compressed on the server, smaller to store
-
-## 0.8.9 - 2026-12-06
 - [feat] Pin questions: players drop a pin on the picture
 - [feat] Players can drag their pin to adjust it
 - [feat] Reorder questions: put shuffled words back in order
@@ -17,6 +12,7 @@
 - [feat] Players drag the items into order
 - [feat] Role limit for items per reorder question (6 by default)
 - [fix] Quiz exports keep question pictures
+- [perf] Pictures are compressed on the server, smaller to store
 - [style] Pin questions mark the picture as required
 - [style] Reorder items get colourful tiles
 
