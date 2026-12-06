@@ -106,6 +106,15 @@ ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS synced_at TIMESTAMPTZ;
 ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS moderation TEXT CHECK (moderation IN ('warned', 'banned'));
 ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS moderation_reason TEXT;
 
+-- 'quiz' = played live (phones or aloud), 'form' = filled by anyone at /forms/<uid> while open (features/form).
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'quiz' CHECK (kind IN ('quiz', 'form'));
+-- Forms only: what each response must give (name, email; both off = anonymous) and whether it sees its score once sent.
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS ask_name BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS ask_email BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS show_score BOOLEAN NOT NULL DEFAULT true;
+-- Replaced by ask_name + ask_email before any release.
+ALTER TABLE quizzes DROP COLUMN IF EXISTS ask_identity;
+
 CREATE TABLE IF NOT EXISTS questions (
 	id SERIAL PRIMARY KEY,
 	quiz_id INTEGER NOT NULL REFERENCES quizzes(id),
@@ -119,6 +128,11 @@ CREATE TABLE IF NOT EXISTS questions (
 ALTER TABLE questions ADD COLUMN IF NOT EXISTS type TEXT NOT NULL DEFAULT 'choice';
 ALTER TABLE questions DROP CONSTRAINT IF EXISTS questions_type_check;
 ALTER TABLE questions ADD CONSTRAINT questions_type_check CHECK (type IN ('choice', 'slider', 'pin', 'reorder'));
+
+-- false = no right or wrong answer (forms only): every answer is saved as not correct and scores nothing.
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS graded BOOLEAN NOT NULL DEFAULT true;
+-- Forms only: a response must answer it (always false in a quiz).
+ALTER TABLE questions ADD COLUMN IF NOT EXISTS required BOOLEAN NOT NULL DEFAULT false;
 
 -- Question pictures: resized, watermarked and re-encoded as WebP by features/image/image.ts, served by GET /api/images/:hash.
 -- hash = first 32 hex chars of the SHA-256 of data (same picture = same row). Rows no question uses are deleted after a day.
@@ -191,6 +205,9 @@ CREATE UNIQUE INDEX IF NOT EXISTS runs_one_open_per_quiz ON runs (quiz_id) WHERE
 
 -- Game mode of the run: 'phones' (players join with the code) or 'aloud' (no phones, the host adds players and judges).
 ALTER TABLE runs ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'phones' CHECK (mode IN ('phones', 'aloud'));
+-- 'form': a form accepting responses (one players row per response, no live game).
+ALTER TABLE runs DROP CONSTRAINT IF EXISTS runs_mode_check;
+ALTER TABLE runs ADD CONSTRAINT runs_mode_check CHECK (mode IN ('phones', 'aloud', 'form'));
 
 -- Needs runs, so it sits after its CREATE TABLE (a fresh database has no runs before).
 UPDATE quizzes q SET code = NULL
@@ -209,6 +226,8 @@ CREATE TABLE IF NOT EXISTS players (
 );
 
 CREATE INDEX IF NOT EXISTS players_user_id ON players (user_id);
+-- Set by form responses that ask for it (quizzes.ask_email); game players have none.
+ALTER TABLE players ADD COLUMN IF NOT EXISTS email TEXT;
 
 CREATE TABLE IF NOT EXISTS player_answers (
 	player_id INTEGER NOT NULL REFERENCES players(id),

@@ -10,6 +10,8 @@ const base = {
 	timeLimit: 20,
 	difficulty: 1,
 	image: null,
+	graded: true,
+	required: false,
 };
 
 test('choice: parse and judge', () => {
@@ -182,4 +184,21 @@ test('reorder: parse, shuffle, judge an order', () => {
 		],
 	]);
 	assert.deepEqual(reorder.preview(question, false).reorder?.items, shown);
+});
+
+test('ungraded questions need no right answer', () => {
+	const { choice, slider, pin } = QUESTION_KINDS;
+	const answers = [{ text: 'a', isCorrect: true }, { text: 'b', isCorrect: false }];
+	assert.deepEqual(choice.parse({ graded: false, answers }, 'Q1', PLANS.free).answers.map((answer) => answer.isCorrect), [false, false]);
+	const settings = {
+		min: 0,
+		max: 10,
+		step: 1,
+		correctMin: 99,
+		correctMax: 99,
+	};
+	assert.deepEqual(slider.parse({ graded: false, slider: settings }, 'Q1', PLANS.free).slider, {
+		...settings, correctMin: 0, correctMax: 10,
+	});
+	assert.equal(pin.parse({ graded: false, image: 'a'.repeat(32) }, 'Q1', PLANS.free).pin?.area.length, 4);
 });

@@ -33,6 +33,7 @@ export interface JudgedAnswer {
 // Outside this file, only the SQL texts of a player's report (getPlayerAnswers) know the types.
 export interface QuestionKind {
 	// Validates the type's own fields of a question body; `label` prefixes the error messages. `limits` = the author's.
+	// `graded: false` (forms) needs no right answer: stored as one that matches anything, and never counted as right.
 	parse(question: Partial<QuestionInput>, label: string, limits: PlanLimits): TypeFields;
 	insert(db: pg.PoolClient, questionId: number, question: QuestionInput): Promise<void>;
 	// The type's own fields of this quiz's questions, by question id.
@@ -63,6 +64,7 @@ const correctIndexes = (question: Question): number[] => {
 
 const choice: QuestionKind = {
 	parse: (question, label) => {
+		const graded = question.graded !== false;
 		assert(
 			Array.isArray(question.answers) && question.answers.length >= MIN_ANSWERS && question.answers.length <= MAX_ANSWERS,
 			`${label}: ${MIN_ANSWERS} to ${MAX_ANSWERS} answers required`,
@@ -70,9 +72,9 @@ const choice: QuestionKind = {
 		question.answers.forEach((answer) => {
 			assert(answer && isString(answer.text, 120), `${label}: every answer needs a text (max 120 characters)`);
 		});
-		assert(question.answers.some((answer) => answer.isCorrect === true), `${label}: at least one answer must be correct`);
+		assert(!graded || question.answers.some((answer) => answer.isCorrect === true), `${label}: at least one answer must be correct`);
 
-		return { answers: question.answers.map((answer) => ({ text: answer.text.trim(), isCorrect: answer.isCorrect === true })) };
+		return { answers: question.answers.map((answer) => ({ text: answer.text.trim(), isCorrect: graded && answer.isCorrect === true })) };
 	},
 	insert: async (db, questionId, question) => {
 		for (const [position, answer] of question.answers.entries()) {
@@ -126,7 +128,8 @@ const sliderRange = ({ min, max, step }: SliderSettings) => ({ min, max, step })
 
 const slider: QuestionKind = {
 	parse: (question, label) => {
-		const settings = question.slider;
+		// Ungraded: the whole range is "right", which keeps the table's CHECK and every reader unchanged.
+		const settings = question.slider && (question.graded !== false ? question.slider : { ...question.slider, correctMin: question.slider.min, correctMax: question.slider.max });
 		assert(settings && [
 			settings.min,
 			settings.max,
@@ -216,10 +219,18 @@ export const isInArea = ({ x, y }: PinPoint, area: PinPoint[]): boolean => {
 	return inside;
 };
 
+const WHOLE_PICTURE: PinPoint[] = [
+	{ x: 0, y: 0 },
+	{ x: 1, y: 0 },
+	{ x: 1, y: 1 },
+	{ x: 0, y: 1 },
+];
+
 const pin: QuestionKind = {
 	parse: (question, label) => {
 		assert(question.image, `${label}: a pin question needs a picture`);
-		const area = question.pin?.area;
+		// Ungraded: the whole picture is the area.
+		const area = question.graded !== false ? question.pin?.area : WHOLE_PICTURE;
 		assert(
 			Array.isArray(area) && area.length >= MIN_PIN_POINTS && area.length <= MAX_PIN_POINTS && area.every(isPinPoint),
 			`${label}: the pin area needs ${MIN_PIN_POINTS} to ${MAX_PIN_POINTS} points on the picture`,

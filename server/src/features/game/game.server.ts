@@ -31,7 +31,8 @@ const loadGame = async (quiz: Quiz): Promise<Game | null> => {
 	if (current && (current.runId === run?.id || (!run && current.phase === 'end'))) {
 		return current;
 	}
-	if (!run) {
+	// A form takes responses over HTTP (features/form), never a live game.
+	if (!run || run.mode === 'form') {
 		return null;
 	}
 	const game = new GAME_MODES[run.mode](quiz, run.id);

@@ -18,7 +18,7 @@ import type { AnswerMark, PlayerRow, QuestionStat, SessionSummary, StatTile } fr
 import type { MessageKey } from '@/locales/en';
 import { api } from '@/utils/API';
 import { POINTS_PER_DIFFICULTY } from '@/utils/Answers';
-import { kindOf } from '@/utils/QuestionKinds';
+import { isGraded, kindOf } from '@/utils/QuestionKinds';
 import { downloadCsv, slugify } from '@/utils/Download';
 import { locale, t } from '@/i18n';
 import { toast } from '@/utils/Toast';
@@ -51,6 +51,9 @@ const seconds = (totalMs: number, count: number): string => (count ? t('report.s
 const isAloud = (player: RunPlayer): boolean => runOf.get(player.id)?.mode === 'aloud';
 const isAsked = (player: RunPlayer, questionIndex: number): boolean => !isAloud(player) || player.answers.some((entry) => entry.question === questionIndex);
 const askedCount = (player: RunPlayer): number => (isAloud(player) ? player.answers.length : questions.value.length);
+// Accuracy only counts questions with a right answer (a form may have others).
+const gradedAt = (questionIndex: number): boolean => Boolean(questions.value[questionIndex]) && isGraded(questions.value[questionIndex]);
+const gradedAskedCount = (player: RunPlayer): number => questions.value.filter((_, index) => gradedAt(index) && isAsked(player, index)).length;
 const isGiven = (entry: RunAnswer): boolean => entry.answer !== null || entry.value !== null || entry.pin !== null || entry.order !== null;
 const givenOf = (player: RunPlayer): RunAnswer[] => player.answers.filter(isGiven);
 const timeOf = (player: RunPlayer): number => givenOf(player).reduce((sum, entry) => sum + entry.timeMs, 0);
@@ -66,9 +69,18 @@ const players = computed((): PlayerRow[] => scopedRuns.value
 			player,
 			run: runOf.get(player.id)!,
 			correct,
-			accuracy: percent(correct, askedCount(player)),
+			accuracy: percent(correct, gradedAskedCount(player)),
 			avgTime: seconds(timeOf(player), givenOf(player).length),
-			strip: byQuestion.map((entry): AnswerMark => (!entry || !isGiven(entry) ? 'none' : entry.isCorrect ? 'good' : 'bad')),
+			strip: byQuestion.map((entry, index): AnswerMark => {
+				if (!entry || !isGiven(entry)) {
+					return 'none';
+				}
+				if (!gradedAt(index)) {
+					return 'given';
+				}
+
+				return entry.isCorrect ? 'good' : 'bad';
+			}),
 		};
 	})
 	.sort((a, b) => b.player.score - a.player.score)
@@ -82,6 +94,7 @@ const overview = computed(() => {
 	const given = list.reduce((sum, row) => sum + givenOf(row.player).length, 0);
 	const slots = list.reduce((sum, row) => sum + askedCount(row.player), 0);
 	const correct = list.reduce((sum, row) => sum + row.correct, 0);
+	const gradedSlots = list.reduce((sum, row) => sum + gradedAskedCount(row.player), 0);
 	const timeMs = list.reduce((sum, row) => sum + timeOf(row.player), 0);
 	const avgScore = list.length ? Math.round(list.reduce((sum, row) => sum + row.player.score, 0) / list.length) : 0;
 	const best = list[0]?.player.score;
@@ -100,7 +113,7 @@ const overview = computed(() => {
 			key: 'bestScore', icon: 'trophy', color: 'var(--color-3)', value: String(best ?? '–'), unit: best === undefined ? '' : outOf, ratio: ratio(best ?? 0, maxPoints.value),
 		},
 		{
-			key: 'accuracy', icon: 'check', color: 'var(--color-4)', value: percent(correct, slots), ratio: ratio(correct, slots),
+			key: 'accuracy', icon: 'check', color: 'var(--color-4)', value: percent(correct, gradedSlots), ratio: ratio(correct, gradedSlots),
 		},
 		{
 			key: 'answerRate', icon: 'signal', color: 'var(--color-6)', value: percent(given, slots), ratio: ratio(given, slots),
@@ -125,7 +138,7 @@ const questionStats = computed((): QuestionStat[] => {
 			question,
 			index,
 			given,
-			accuracy: percent(correct, list.length),
+			accuracy: gradedAt(index) ? percent(correct, list.length) : '–',
 			avgTime: seconds(given.reduce((sum, entry) => sum + entry.timeMs, 0), given.length),
 			skipped: list.length - given.length,
 			avgPoints: list.length ? Math.round(given.reduce((sum, entry) => sum + entry.points, 0) / list.length) : 0,
@@ -178,6 +191,7 @@ const exportStats = (only?: Run): void => {
 		t('csv.ended'),
 		t('csv.rank'),
 		t('csv.nickname'),
+		t('csv.email'),
 		t('csv.score'),
 		t('csv.correct'),
 		t('csv.avgTime'),
@@ -188,6 +202,7 @@ const exportStats = (only?: Run): void => {
 		run.endedAt,
 		player.rank,
 		player.nickname,
+		player.email ?? '',
 		player.score,
 		player.answers.filter((entry) => entry.isCorrect).length,
 		givenOf(player).length ? (timeOf(player) / givenOf(player).length / 1000).toFixed(1) : '',
@@ -203,12 +218,14 @@ const exportAnswers = (run: Run): void => {
 	const header = [
 		t('csv.rank'),
 		t('csv.nickname'),
+		t('csv.email'),
 		t('csv.score'),
 		...questions.value.map((_, index) => `Q${index + 1}`),
 	];
 	const rows = run.players.map((player) => [
 		player.rank,
 		player.nickname,
+		player.email ?? '',
 		player.score,
 		...questions.value.map((question, index) => {
 			const entry = player.answers.find((answer) => answer.question === index);
@@ -234,7 +251,7 @@ const showPlayer = async (player: RunPlayer): Promise<void> => {
 	<div class="results">
 		<header class="top">
 			<div>
-				<PillButton to="/dashboard" :label="t('dash.title')" class="back is-back">
+				<PillButton :to="quiz?.kind === 'form' ? '/dashboard?tab=forms' : '/dashboard'" :label="t('dash.title')" class="back is-back">
 					<svg viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6" /></svg>
 				</PillButton>
 				<h1>{{ t('results.title', { title }) }}</h1>

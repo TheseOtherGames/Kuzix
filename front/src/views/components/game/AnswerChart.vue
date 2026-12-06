@@ -37,7 +37,7 @@ const summary = computed(() => bars.value.map((bar) => bar.label).join(', '));
 			v-for="bar in bars"
 			:key="bar.index"
 			class="column"
-			:class="{ correct: bar.correct }"
+			:class="{ correct: bar.correct, faded: correct.length && !bar.correct }"
 			:style="{ '--bar-color': ANSWER_COLORS[bar.index] }"
 			:title="bar.label"
 		>
@@ -117,7 +117,8 @@ const summary = computed(() => bars.value.map((bar) => bar.label).join(', '));
 	transition: height 0.4s ease;
 }
 
-.column:not(.correct) .bar {
+/* Wrong answers fade; with no right answer at all (a form survey question) none do. */
+.column.faded .bar {
 	opacity: 0.45;
 }
 

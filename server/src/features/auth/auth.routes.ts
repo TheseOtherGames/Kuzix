@@ -4,17 +4,10 @@ import { cleanPassword, hashPassword, randomToken, readEmailToken, signEmailToke
 import { mailEnabled, sendConfirmationEmail } from './auth.mail';
 import { assert, HttpError, isUniqueViolation } from '../../core/httpError';
 import { enabledProviders, exchangeCode, getProvider } from './oauth.providers';
-import { claimConfirmationSend, cleanUsername, confirmEmail, createUser, findOrCreateOAuthUser, findUserWithPassword, isBanned, releaseConfirmationSend } from '../user/user.service';
+import { claimConfirmationSend, cleanEmail, cleanUsername, confirmEmail, createUser, findOrCreateOAuthUser, findUserWithPassword, isBanned, releaseConfirmationSend } from '../user/user.service';
 import { BANNED_MESSAGE } from './auth.middleware';
 
 const STATE_COOKIE = 'oauth_state';
-
-const cleanEmail = (value: unknown): string => {
-	const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
-	assert(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254, 'Invalid email');
-
-	return email;
-};
 
 const readCookie = (header: string | undefined, name: string): string | null => {
 	const entry = header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));

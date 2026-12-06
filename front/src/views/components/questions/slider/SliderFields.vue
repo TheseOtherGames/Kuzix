@@ -89,6 +89,7 @@ const grab = (event: PointerEvent): void => {
 			</label>
 		</div>
 
+		<template v-if="question.graded !== false">
 		<div class="answer-head">
 			<span class="legend">{{ t('slider.answer') }}<InfoTip :text="t('slider.answerInfo')" /></span>
 			<div class="toggle" role="group" :aria-label="t('slider.answer')">
@@ -112,9 +113,10 @@ const grab = (event: PointerEvent): void => {
 				</label>
 			</template>
 		</div>
+		</template>
 
-		<Notice v-if="problem">{{ t(`slider.problem.${problem}` as MessageKey) }}</Notice>
-		<div v-else class="preview">
+		<Notice v-if="problem && (question.graded !== false || problem !== 'answer')">{{ t(`slider.problem.${problem}` as MessageKey) }}</Notice>
+		<div v-else-if="question.graded !== false" class="preview">
 			<span class="muted">{{ t('slider.preview') }}</span>
 			<div class="drag" @pointerdown="grab" @pointermove="drag" @pointerup="dragging = null" @pointercancel="dragging = null">
 				<SliderTrack :range="settings" :correct="settings" />

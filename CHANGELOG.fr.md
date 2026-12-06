@@ -1,5 +1,13 @@
 # Journal des modifications
 
+## 0.8.10 - 2026-12-06
+- [feat] Onglet Formulaires : créez des formulaires avec les questions des quiz
+- [feat] Partagez le lien d'un formulaire, chacun le remplit quand il veut
+- [feat] Les questions d'un formulaire ont une bonne réponse ou aucune
+- [feat] Un formulaire peut demander un nom, un e-mail, ou rien
+- [feat] Un formulaire peut afficher ou masquer le score à la fin
+- [feat] Les questions d'un formulaire peuvent être obligatoires
+
 ## 0.8.9 - 2026-12-06
 - [feat] Faites glisser l'aperçu du curseur pour choisir la bonne réponse
 - [feat] Les images des questions portent le logo Kuzix.fr en filigrane

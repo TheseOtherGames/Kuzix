@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
 import PillButton from '@/views/components/utils/form/PillButton.vue';
@@ -12,7 +12,8 @@ import ShareModal from '@/views/components/dashboard/ShareModal.vue';
 import OpenModeModal from '@/views/components/dashboard/OpenModeModal.vue';
 import QuizPreviewList from '@/views/components/library/QuizPreviewList.vue';
 import ImportModal from '@/views/components/dashboard/ImportModal.vue';
-import type { GameMode, Quiz, QuizDraft, QuizSummary } from '@/interfaces/Quiz/QuizInterface';
+import TabBar from '@/views/components/utils/tabs/TabBar.vue';
+import type { GameMode, Quiz, QuizDraft, QuizKind, QuizSummary } from '@/interfaces/Quiz/QuizInterface';
 import { api } from '@/utils/API';
 import { ANSWER_COLORS } from '@/utils/Answers';
 import { downloadFile, slugify } from '@/utils/Download';
@@ -22,7 +23,16 @@ import { auth } from '@/utils/Auth';
 import { formatLimit, limitCap } from '@/utils/Roles';
 
 const router = useRouter();
+const route = useRoute();
 const quizzes = ref<QuizSummary[]>([]);
+// One list per kind, in the URL (?tab=forms) so the back button and a reload keep it. The plan limit counts both.
+const tab = computed((): QuizKind => (route.query.tab === 'forms' ? 'form' : 'quiz'));
+const tabs = computed(() => [{ value: 'quiz' as const, label: t('dash.tabQuizzes'), icon: 'choice' }, { value: 'form' as const, label: t('form.tab'), icon: 'clipboard' }]);
+const setTab = (kind: QuizKind): void => {
+	router.replace({ query: kind === 'form' ? { tab: 'forms' } : {} });
+};
+const shown = computed(() => quizzes.value.filter((quiz) => quiz.kind === tab.value));
+const newLink = computed(() => (tab.value === 'form' ? '/quizzes/new?kind=form' : '/quizzes/new'));
 const loading = ref(true);
 const sharing = ref<QuizSummary | null>(null);
 const opening = ref<QuizSummary | null>(null);
@@ -58,6 +68,13 @@ const run = async (action: () => Promise<void>, success?: string): Promise<void>
 		toast.error((error as Error).message);
 	}
 };
+
+// A form has a single way to open: start taking answers.
+const openForm = (quiz: QuizSummary): Promise<void> => run(async () => {
+	await api(`/quizzes/${quiz.uid}/open`, 'POST');
+	await load();
+	sharing.value = quizzes.value.find((entry) => entry.uid === quiz.uid) ?? null;
+}, t('form.opened'));
 
 const openQuiz = (mode: GameMode): Promise<void> => run(async () => {
 	const quiz = opening.value!;
@@ -105,11 +122,15 @@ const deleteQuiz = (): Promise<void> => run(async () => {
 const exportQuiz = (summary: QuizSummary): Promise<void> => run(async () => {
 	const quiz = await api<Quiz>(`/quizzes/${summary.uid}`);
 	const draft: QuizDraft = {
+		kind: quiz.kind,
+		askName: quiz.askName,
+		askEmail: quiz.askEmail,
+		showScore: quiz.showScore,
 		title: quiz.title,
 		revealMode: quiz.revealMode,
 		countdown: quiz.countdown,
 		questions: quiz.questions.map(({
-			type, text, timeLimit, difficulty, answers, slider, pin, reorder, image,
+			type, text, timeLimit, difficulty, answers, slider, pin, reorder, image, graded, required,
 		}) => ({
 			type,
 			text,
@@ -120,6 +141,8 @@ const exportQuiz = (summary: QuizSummary): Promise<void> => run(async () => {
 			pin,
 			reorder,
 			image,
+			graded,
+			required,
 		})),
 	};
 	downloadFile(`${slugify(quiz.title)}.json`, JSON.stringify(draft, null, '\t'), 'application/json');
@@ -149,24 +172,26 @@ const importQuiz = (file: File | undefined): Promise<void> => run(async () => {
 			<div class="top-actions">
 				<PillButton v-if="hasPublic && auth.user" :to="`/creators/${auth.user.uid}`" :label="t('dash.publicProfile')"><AppIcon name="globe" /></PillButton>
 				<PillButton variant="secondary" :label="t('dash.import')" @click="importing = true"><AppIcon name="upload" /></PillButton>
-				<PillButton v-if="!atQuizLimit" to="/quizzes/new" variant="success" :label="t('dash.newQuiz')"><AppIcon name="plus" /></PillButton>
+				<PillButton v-if="!atQuizLimit" :to="newLink" variant="success" :label="t(tab === 'form' ? 'form.new' : 'dash.newQuiz')"><AppIcon name="plus" /></PillButton>
 			</div>
 		</header>
 
+		<TabBar class="tabs" :tabs="tabs" :active="tab" @select="setTab" />
+
 		<p v-if="loading" class="muted">{{ t('common.loading') }}</p>
-		<BaseCard v-else-if="!quizzes.length" class="empty">
-			<p>{{ t('dash.empty') }}</p>
-			<BaseButton to="/quizzes/new">{{ t('dash.create') }}</BaseButton>
+		<BaseCard v-else-if="!shown.length" class="empty">
+			<p>{{ t(tab === 'form' ? 'form.empty' : 'dash.empty') }}</p>
+			<BaseButton v-if="!atQuizLimit" :to="newLink">{{ t(tab === 'form' ? 'form.create' : 'dash.create') }}</BaseButton>
 		</BaseCard>
 
-		<div class="grid">
+		<div :id="`panel-${tab}`" class="grid" role="tabpanel" :aria-labelledby="`tab-${tab}`">
 			<QuizCard
-				v-for="(quiz, quizIndex) in quizzes"
+				v-for="(quiz, quizIndex) in shown"
 				:key="quiz.uid"
 				:quiz="quiz"
 				:accent="ANSWER_COLORS[quizIndex % ANSWER_COLORS.length]"
 				:can-duplicate="!atQuizLimit"
-				@open="opening = quiz"
+				@open="quiz.kind === 'form' ? openForm(quiz) : opening = quiz"
 				@close="closing = quiz"
 				@share="sharing = quiz"
 				@duplicate="duplicateQuiz(quiz)"
@@ -179,11 +204,11 @@ const importQuiz = (file: File | undefined): Promise<void> => run(async () => {
 		</div>
 
 		<OpenModeModal :open="Boolean(opening)" @close="opening = null" @pick="openQuiz" />
-		<ShareModal :code="sharing?.code ?? null" @close="sharing = null" />
+		<ShareModal :quiz="sharing" @close="sharing = null" />
 		<ImportModal :open="importing" @close="importing = false" @file="importQuiz" />
 
 		<ConfirmModal :open="Boolean(closing)" :title="t('dash.closeTitle')" :confirm-label="t('dash.closeConfirm')" @close="closing = null" @confirm="closeQuiz">
-			<p>{{ t('dash.closeText', { title: closing?.title ?? '' }) }}</p>
+			<p>{{ t(closing?.kind === 'form' ? 'form.closeText' : 'dash.closeText', { title: closing?.title ?? '' }) }}</p>
 		</ConfirmModal>
 
 		<ConfirmModal :open="Boolean(recoding)" :title="t('dash.newCodeTitle')" :confirm-label="t('dash.newCodeConfirm')" icon="refresh" @close="recoding = null" @confirm="regenerateCode">
@@ -238,6 +263,10 @@ const importQuiz = (file: File | undefined): Promise<void> => run(async () => {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5rem;
+}
+
+.tabs {
+	margin-bottom: 1.25rem;
 }
 
 .top h1 {

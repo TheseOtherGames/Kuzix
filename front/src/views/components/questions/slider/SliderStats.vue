@@ -14,13 +14,16 @@ const facts = computed(() => {
 	const list = guesses.value;
 	const format = (value: number): string => formatValue(value, settings.value.step);
 
-	return [{ label: t('slider.answer'), value: formatAnswer(settings.value) }, { label: t('slider.average'), value: formatAverage(list, settings.value.step) ?? '–' }, { label: t('slider.spread'), value: list.length ? `${format(Math.min(...list))} – ${format(Math.max(...list))}` : '–' }];
+	// An ungraded question (forms) has no answer to show, only the guesses.
+	const answer = props.question.graded === false ? [] : [{ label: t('slider.answer'), value: formatAnswer(settings.value) }];
+
+	return [...answer, { label: t('slider.average'), value: formatAverage(list, settings.value.step) ?? '–' }, { label: t('slider.spread'), value: list.length ? `${format(Math.min(...list))} – ${format(Math.max(...list))}` : '–' }];
 });
 </script>
 
 <template>
 	<div class="q-chart">
-		<SliderTrack :range="settings" :correct="settings" :guesses="guesses" />
+		<SliderTrack :range="settings" :correct="question.graded !== false ? settings : null" :guesses="guesses" />
 	</div>
 	<ul class="facts selectable">
 		<li v-for="fact in facts" :key="fact.label">

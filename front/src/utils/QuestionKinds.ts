@@ -52,6 +52,9 @@ import ReorderPreview from '@/views/components/questions/reorder/ReorderPreview.
 
 const DEFAULT_ANSWERS = 4;
 
+// Forms may ask without a right answer; a missing flag (quizzes, old drafts) means graded.
+export const isGraded = (question: Pick<QuestionDraft, 'graded'>): boolean => question.graded !== false;
+
 export interface QuestionKind {
 	icon: string;
 	label: MessageKey;
@@ -64,7 +67,8 @@ export interface QuestionKind {
 	needsImage: boolean;
 	// The type's own fields for a new question, or one switched to this type.
 	create: () => Pick<QuestionDraft, 'answers' | 'slider' | 'pin' | 'reorder'>;
-	// Checked before saving: the message to show (gets { n } = question number), or null.
+	// Checked before saving: the message to show (gets { n } = question number), or null. An ungraded question (forms,
+	// `graded: false`) skips the right-answer checks; its editor hides those fields too.
 	problem: (question: QuestionDraft) => MessageKey | null;
 	// Aloud: what the turn player said was right (true), wrong (false) or nothing (null).
 	verdict: (reveal: NonNullable<HostState['reveal']>) => boolean | null;
@@ -108,7 +112,7 @@ export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = {
 		hidesAnswers: true,
 		needsImage: false,
 		create: () => ({ answers: Array.from({ length: DEFAULT_ANSWERS }, (_, answerIndex) => ({ text: '', isCorrect: answerIndex === 0 })) }),
-		problem: (question) => (question.answers.some((answer) => answer.isCorrect) ? null : 'editor.missingCorrect'),
+		problem: (question) => (!isGraded(question) || question.answers.some((answer) => answer.isCorrect) ? null : 'editor.missingCorrect'),
 		verdict: (reveal) => {
 			const given = reveal.counts.findIndex((count) => count > 0);
 
@@ -141,6 +145,9 @@ export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = {
 		create: () => ({ answers: [], slider: { ...DEFAULT_SLIDER } }),
 		problem: (question) => {
 			const problem = question.slider ? sliderProblem(question.slider) : 'range';
+			if (problem === 'answer' && !isGraded(question)) {
+				return null;
+			}
 
 			return problem && SLIDER_PROBLEMS[problem];
 		},
@@ -183,6 +190,9 @@ export const QUESTION_KINDS: Record<QuestionType, QuestionKind> = {
 		create: () => ({ answers: [], pin: { area: [] } }),
 		problem: (question) => {
 			const problem = pinProblem(question);
+			if (problem === 'area' && !isGraded(question)) {
+				return null;
+			}
 
 			return problem && PIN_PROBLEMS[problem];
 		},

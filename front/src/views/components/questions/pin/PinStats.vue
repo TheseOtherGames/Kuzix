@@ -11,7 +11,7 @@ const pins = computed(() => props.given.flatMap((entry) => (entry.pin ? [entry.p
 
 <template>
 	<div class="q-chart">
-		<PinImage v-if="question.image" :image="question.image" :area="question.pin?.area" :pins="pins" />
+		<PinImage v-if="question.image" :image="question.image" :area="question.graded !== false ? question.pin?.area : undefined" :pins="pins" />
 	</div>
 </template>
 

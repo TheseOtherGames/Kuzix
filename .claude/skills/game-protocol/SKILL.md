@@ -19,7 +19,7 @@ description: How the Kuzix real-time game works (WebSocket messages, Game state 
 
 ## Game modes
 
-`runs.mode` (`GameMode` in `quiz.types.ts` / `QuizInterface.ts`: `'phones' | 'aloud'`, CHECK in `schema.sql`) is chosen when opening (`POST /quizzes/:uid/open { mode }`, default `phones`; dashboard `OpenModeModal`). `loadGame` builds the class from `GAME_MODES` in `game.server.ts` (`getOpenRun` gives `{ id, mode }`). Every mode shares the phases, countdown, pause, cancel-question, settings, host devices (display + remotes), persistence and results.
+`runs.mode` (`GameMode` in `quiz.types.ts` / `QuizInterface.ts`: `'phones' | 'aloud'`, CHECK in `schema.sql`) is chosen when opening (`POST /quizzes/:uid/open { mode }`, default `phones`; dashboard `OpenModeModal`). A run's `mode` is a `RunMode` = `GameMode | 'form'`: a form (`quizzes.kind = 'form'`) always opens a `form` run, which never becomes a game (`loadGame` returns null for it, so hosting a form is refused) and a quiz can't open one. `loadGame` builds the class from `GAME_MODES` in `game.server.ts` (`getOpenRun` gives `{ id, mode }`). Every mode shares the phases, countdown, pause, cancel-question, settings, host devices (display + remotes), persistence and results.
 
 A mode subclass overrides the protected hooks of `Game`: `questionsCount` (questions played, in quiz order), `turnPlayer()` (who must answer; null = everyone), `points(elapsedMs)`, `everyoneAnswered()` (closes the question early), `closeQuestion()`; `saveAnswer(player, answerId | null, points)` writes one `player_answers` row. Its own host messages get a `case` in `handle()` guarded by `session.game instanceof <Mode>Game`. `HostState.mode` tells the front which UI to show.
 

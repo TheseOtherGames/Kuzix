@@ -16,6 +16,8 @@ defineProps<{
 	index: number;
 	total: number;
 	colorIndex: number;
+	// Form question: no timer or points, and an optional right answer.
+	form?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -96,7 +98,17 @@ const pick = (type: QuestionType): void => {
 
 		<QuestionImageField v-model="question.image" :required="kind.needsImage" />
 
-		<div class="settings">
+		<div v-if="form" class="switches">
+			<label class="graded">
+				<input type="checkbox" role="switch" :checked="question.graded !== false" @change="question.graded = ($event.target as HTMLInputElement).checked" />
+				<span>{{ t('form.graded') }}</span><InfoTip :text="t('form.gradedInfo')" />
+			</label>
+			<label class="graded">
+				<input v-model="question.required" type="checkbox" role="switch" />
+				<span>{{ t('form.required') }}</span><InfoTip :text="t('form.requiredInfo')" />
+			</label>
+		</div>
+		<div v-else class="settings">
 			<label>
 				{{ t('q.time') }}<InfoTip :text="t('q.timeInfo')" />
 				<input v-model.number="question.timeLimit" type="number" min="5" max="120" required />
@@ -231,6 +243,27 @@ const pick = (type: QuestionType): void => {
 
 .type-btn:hover .chevron {
 	transform: translateY(0.1rem);
+}
+
+.switches {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem 2rem;
+	margin-top: 1rem;
+}
+
+.graded {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.graded input {
+	width: 1.2rem;
+	height: 1.2rem;
+	accent-color: var(--accent);
 }
 
 .title {

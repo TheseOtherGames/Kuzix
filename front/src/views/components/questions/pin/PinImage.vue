@@ -138,7 +138,7 @@ img {
 }
 
 /* Biggest size that fits the container, upscaling small pictures too (max-width/max-height never upscale). */
-.fill img {
+.pin-image.fill img {
 	width: min(100cqw, 100cqh * var(--ratio));
 	max-width: none;
 	max-height: none;

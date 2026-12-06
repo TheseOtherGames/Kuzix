@@ -24,12 +24,12 @@ const moveAnswer = (index: number, offset: number): void => {
 
 <template>
 	<fieldset class="answers">
-		<legend>{{ t('q.answers') }} <span class="muted">{{ t('q.answersHint') }}</span><InfoTip :text="t('q.answersInfo')" /></legend>
+		<legend>{{ t('q.answers') }} <span v-if="question.graded !== false" class="muted">{{ t('q.answersHint') }}</span><InfoTip :text="t('q.answersInfo')" /></legend>
 		<div
 			v-for="(answer, answerIndex) in question.answers"
 			:key="answerIndex"
 			class="answer"
-			:class="{ right: answer.isCorrect }"
+			:class="{ right: answer.isCorrect || question.graded === false }"
 			:style="{ '--answer-color': ANSWER_COLORS[answerIndex] }"
 		>
 			<div class="order">
@@ -55,6 +55,7 @@ const moveAnswer = (index: number, offset: number): void => {
 			<span class="symbol"><AppIcon :name="ANSWER_ICONS[answerIndex]" /></span>
 			<input v-model="answer.text" maxlength="120" required :placeholder="t('q.answerPh', { n: answerIndex + 1 })" />
 			<button
+				v-if="question.graded !== false"
 				type="button"
 				class="correct"
 				:aria-pressed="answer.isCorrect"

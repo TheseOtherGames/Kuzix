@@ -48,6 +48,7 @@ const MEDALS = ['medal-gold', 'medal-silver', 'medal-bronze'];
 						<button type="button" class="who link" @click.stop="emit('show', row.player)">
 							<AvatarIcon :value="row.player.avatar" /><NameTag :name="row.player.nickname" :look="row.player.avatar" />
 						</button>
+						<a v-if="row.player.email" class="email muted selectable" @click.stop :href="`mailto:${row.player.email}`">{{ row.player.email }}</a>
 					</td>
 					<td v-if="showSession" class="muted nowrap">{{ label(row.run) }}</td>
 					<td class="num strong">{{ row.player.score }}</td>
@@ -105,6 +106,12 @@ h2 {
 	font-weight: 700;
 }
 
+.email {
+	display: block;
+	font-size: 0.85rem;
+	overflow-wrap: anywhere;
+}
+
 .player-row {
 	cursor: pointer;
 	transition: background 0.15s;
@@ -140,5 +147,9 @@ h2 {
 
 .segment.bad {
 	background: var(--danger);
+}
+
+.segment.given {
+	background: var(--accent);
 }
 </style>

@@ -71,7 +71,7 @@ quizRouter.get('/:id', requireQuizOwner, async (req, res) => {
 });
 
 quizRouter.put('/:id', requireQuizOwner, async (req, res) => {
-	await updateQuiz(req.quiz!, parseQuizInput(req.body, await limitsOf(req.userId!)));
+	await updateQuiz(req.quiz!, parseQuizInput(req.body, await limitsOf(req.userId!), req.quiz!.kind));
 	res.status(204).end();
 });
 
@@ -91,8 +91,10 @@ quizRouter.post('/:id/code', requireQuizOwner, async (req, res) => {
 });
 
 quizRouter.post('/:id/open', requireQuizOwner, async (req, res) => {
-	const mode = req.body?.mode ?? 'phones';
-	assert(mode === 'phones' || mode === 'aloud', 'Invalid game mode');
+	// A form only ever opens to take responses.
+	const mode = req.quiz!.kind === 'form' ? 'form' : req.body?.mode ?? 'phones';
+	assert(mode === 'form' || mode === 'phones' || mode === 'aloud', 'Invalid game mode');
+	assert((mode === 'form') === (req.quiz!.kind === 'form'), 'Invalid game mode');
 	await openRun(req.quiz!.id, mode);
 	res.status(204).end();
 });

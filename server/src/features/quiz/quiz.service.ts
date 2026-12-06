@@ -1,7 +1,7 @@
 import { randomInt } from 'node:crypto';
 import type pg from 'pg';
 import { pool, withTransaction } from '../../core/db/pool';
-import type { GameMode, PublicProfile, PublicQuiz, QuizPreview, Question, Quiz, QuizInput, QuizSummary, Run, RunAnswer } from './quiz.types';
+import type { PublicProfile, QuizKind, RunMode, PublicQuiz, QuizPreview, Question, Quiz, QuizInput, QuizSummary, Run, RunAnswer } from './quiz.types';
 import { assert, HttpError, isUniqueViolation } from '../../core/httpError';
 import { MAX_TITLE_LENGTH, uniqueTitle } from './title';
 import { findUserById } from '../user/user.service';
@@ -23,11 +23,14 @@ const isIntBetween = (value: unknown, min: number, max: number): value is number
 	return Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
 };
 
-// `limits` = the author's (plan + role).
-export const parseQuizInput = (body: unknown, limits: PlanLimits): QuizInput => {
+// `limits` = the author's (plan + role). `kind` = the stored one when editing (a quiz never becomes a form), else read from the body.
+export const parseQuizInput = (body: unknown, limits: PlanLimits, storedKind?: QuizKind): QuizInput => {
 	const maxQuestions = limitCap(limits.maxQuestions);
 	const input = body as Partial<QuizInput> | null;
 	assert(input && isString(input.title, MAX_TITLE_LENGTH), 'Title is required (max 100 characters)');
+	// Missing in files exported before forms existed: they were all quizzes.
+	const kind = storedKind ?? input.kind ?? 'quiz';
+	assert(kind === 'quiz' || kind === 'form', 'Invalid quiz kind');
 	assert(input.revealMode === 'question' || input.revealMode === 'end', 'Invalid reveal mode');
 	// Missing in files exported before the setting existed: fall back to the default.
 	const countdown = input.countdown ?? DEFAULT_COUNTDOWN;
@@ -43,6 +46,9 @@ export const parseQuizInput = (body: unknown, limits: PlanLimits): QuizInput => 
 		assert(isQuestionType(type), `${label}: unknown question type`);
 		const image = question.image ?? null;
 		assert(image === null || isImageHash(image), `${label}: invalid image`);
+		// A live game scores every question; only a form may ask without a right answer.
+		const graded = kind === 'quiz' || question.graded !== false;
+		const required = kind === 'form' && question.required === true;
 
 		return {
 			type,
@@ -50,12 +56,21 @@ export const parseQuizInput = (body: unknown, limits: PlanLimits): QuizInput => 
 			timeLimit: question.timeLimit,
 			difficulty: question.difficulty,
 			image,
-			...QUESTION_KINDS[type].parse(question, label, limits),
+			graded,
+			required,
+			...QUESTION_KINDS[type].parse({ ...question, graded }, label, limits),
 		};
 	});
 
 	return {
-		title: input.title.trim(), revealMode: input.revealMode, countdown, questions,
+		kind,
+		askName: input.askName !== false,
+		askEmail: input.askEmail !== false,
+		showScore: input.showScore !== false,
+		title: input.title.trim(),
+		revealMode: input.revealMode,
+		countdown,
+		questions,
 	};
 };
 
@@ -63,7 +78,7 @@ const insertQuestions = async (client: pg.PoolClient, quizId: number, input: Qui
 	await assertImagesExist(client, input.questions.flatMap((question) => question.image ?? []));
 	for (const [position, question] of input.questions.entries()) {
 		const { rows } = await client.query<{ id: number }>(
-			'INSERT INTO questions (quiz_id, position, type, text, time_limit, difficulty, image) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id',
+			'INSERT INTO questions (quiz_id, position, type, text, time_limit, difficulty, image, graded, required) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id',
 			[
 				quizId,
 				position,
@@ -72,6 +87,8 @@ const insertQuestions = async (client: pg.PoolClient, quizId: number, input: Qui
 				question.timeLimit,
 				question.difficulty,
 				question.image,
+				question.graded,
+				question.required,
 			],
 		);
 		await QUESTION_KINDS[question.type].insert(client, rows[0].id, question);
@@ -102,9 +119,13 @@ export const createQuiz = async (ownerId: number, input: QuizInput, source: Quiz
 
 	return withTransaction(async (client) => {
 		const { rows } = await client.query<{ id: number; uid: string }>(
-			'INSERT INTO quizzes (owner_id, title, reveal_mode, countdown, source_id, synced_at) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, uid',
+			'INSERT INTO quizzes (owner_id, kind, ask_name, ask_email, show_score, title, reveal_mode, countdown, source_id, synced_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, uid',
 			[
 				ownerId,
+				input.kind,
+				input.askName,
+				input.askEmail,
+				input.showScore,
 				title,
 				input.revealMode,
 				input.countdown,
@@ -136,13 +157,16 @@ export const updateQuiz = async (quiz: Quiz, input: QuizInput, syncedAt: string 
 	assert(!(await getOpenRun(quizId)), 'Close this quiz before editing it', 409);
 	await withTransaction(async (client) => {
 		await client.query(
-			'UPDATE quizzes SET title = $2, reveal_mode = $3, countdown = $4, updated_at = now(), synced_at = coalesce($5, synced_at) WHERE id = $1',
+			'UPDATE quizzes SET title = $2, reveal_mode = $3, countdown = $4, updated_at = now(), synced_at = coalesce($5, synced_at), ask_name = $6, ask_email = $7, show_score = $8 WHERE id = $1',
 			[
 				quizId,
 				title,
 				input.revealMode,
 				input.countdown,
 				syncedAt,
+				input.askName,
+				input.askEmail,
+				input.showScore,
 			],
 		);
 		await client.query('DELETE FROM player_answers WHERE question_id IN (SELECT id FROM questions WHERE quiz_id = $1)', [quizId]);
@@ -154,14 +178,14 @@ export const updateQuiz = async (quiz: Quiz, input: QuizInput, syncedAt: string 
 // includeDeleted: admin previews only; owners and players never see a deleted quiz.
 export const getQuiz = async (quizId: number, includeDeleted = false): Promise<Quiz | null> => {
 	const { rows } = await pool.query<Omit<Quiz, 'questions'>>(
-		'SELECT id, uid, code, owner_id AS "ownerId", title, reveal_mode AS "revealMode", countdown FROM quizzes WHERE id = $1 AND ($2 OR deleted_at IS NULL)',
+		'SELECT id, uid, code, owner_id AS "ownerId", kind, ask_name AS "askName", ask_email AS "askEmail", show_score AS "showScore", title, reveal_mode AS "revealMode", countdown FROM quizzes WHERE id = $1 AND ($2 OR deleted_at IS NULL)',
 		[quizId, includeDeleted],
 	);
 	if (!rows[0]) {
 		return null;
 	}
 	const questions = await pool.query<Omit<Question, 'answers'>>(
-		`SELECT id, type, text, time_limit AS "timeLimit", difficulty, image FROM questions WHERE quiz_id = $1 ORDER BY position`,
+		`SELECT id, type, text, time_limit AS "timeLimit", difficulty, image, graded, required FROM questions WHERE quiz_id = $1 ORDER BY position`,
 		[quizId],
 	);
 	// One query per kind for the whole quiz, then each question takes its own type's fields.
@@ -188,11 +212,12 @@ const SOURCE_AVAILABLE = `s.is_public AND s.deleted_at IS NULL AND s.moderation 
 
 export const listQuizzes = async (ownerId: number): Promise<QuizSummary[]> => {
 	const { rows } = await pool.query<QuizSummary>(
-		`SELECT q.uid, q.code, q.title, q.created_at AS "createdAt", q.is_public AS "isPublic",
+		`SELECT q.uid, q.kind, q.code, q.title, q.created_at AS "createdAt", q.is_public AS "isPublic",
 			q.moderation, q.moderation_reason AS "moderationReason",
 			EXISTS (SELECT 1 FROM runs r WHERE r.quiz_id = q.id AND r.ended_at IS NULL) AS "isOpen",
 			(SELECT count(*)::int FROM questions qu WHERE qu.quiz_id = q.id) AS "questionsCount",
 			(SELECT count(*)::int FROM runs r WHERE r.quiz_id = q.id AND r.cleared_at IS NULL) AS "runsCount",
+			(SELECT count(*)::int FROM players p JOIN runs r ON r.id = p.run_id WHERE r.quiz_id = q.id AND r.cleared_at IS NULL) AS "playersCount",
 			CASE WHEN s.id IS NULL THEN NULL ELSE json_build_object(
 				'uid', s.uid,
 				'title', s.title,
@@ -294,6 +319,10 @@ export const previewPublicQuiz = async (uid: string): Promise<QuizPreview> => {
 };
 
 const toInput = (quiz: Quiz): QuizInput => ({
+	kind: quiz.kind,
+	askName: quiz.askName,
+	askEmail: quiz.askEmail,
+	showScore: quiz.showScore,
 	title: quiz.title,
 	revealMode: quiz.revealMode,
 	countdown: quiz.countdown,
@@ -343,10 +372,11 @@ export const pullSource = async (quiz: Quiz): Promise<void> => {
 
 export const setPublic = async (quizId: number, isPublic: boolean): Promise<void> => {
 	if (isPublic) {
-		const { rows } = await pool.query<{ isCopy: boolean; banned: boolean }>(
-			`SELECT source_id IS NOT NULL AS "isCopy", moderation = 'banned' AS banned FROM quizzes WHERE id = $1`,
+		const { rows } = await pool.query<{ isCopy: boolean; banned: boolean; isForm: boolean }>(
+			`SELECT source_id IS NOT NULL AS "isCopy", moderation = 'banned' AS banned, kind = 'form' AS "isForm" FROM quizzes WHERE id = $1`,
 			[quizId],
 		);
+		assert(!rows[0].isForm, 'Forms cannot be published', 409);
 		assert(!rows[0].banned, 'This quiz was banned by a moderator', 403);
 		assert(!rows[0].isCopy, 'A copy of a library quiz cannot be published', 409);
 	}
@@ -360,8 +390,8 @@ export const duplicateQuiz = async (quiz: Quiz): Promise<string> => {
 	return createQuiz(quiz.ownerId, toInput(quiz), rows[0].id ? { id: rows[0].id, syncedAt: rows[0].syncedAt } : null);
 };
 
-// Opening a phones game is what gives the quiz its join code; aloud games have none (nobody joins).
-export const openRun = async (quizId: number, mode: GameMode): Promise<void> => {
+// Opening a phones game is what gives the quiz its join code; aloud games and forms have none (nobody joins).
+export const openRun = async (quizId: number, mode: RunMode): Promise<void> => {
 	const { rowCount } = await pool.query(`SELECT 1 FROM quizzes WHERE id = $1 AND moderation = 'banned'`, [quizId]);
 	assert(!rowCount, 'This quiz was banned by a moderator', 403);
 	try {
@@ -379,8 +409,8 @@ export const openRun = async (quizId: number, mode: GameMode): Promise<void> => 
 	}
 };
 
-export const getOpenRun = async (quizId: number): Promise<{ id: number; mode: GameMode } | null> => {
-	const { rows } = await pool.query<{ id: number; mode: GameMode }>('SELECT id, mode FROM runs WHERE quiz_id = $1 AND ended_at IS NULL', [quizId]);
+export const getOpenRun = async (quizId: number): Promise<{ id: number; mode: RunMode } | null> => {
+	const { rows } = await pool.query<{ id: number; mode: RunMode }>('SELECT id, mode FROM runs WHERE quiz_id = $1 AND ended_at IS NULL', [quizId]);
 
 	return rows[0] ?? null;
 };
@@ -447,7 +477,7 @@ export const listRuns = async (quizId: number): Promise<Run[]> => {
 		[quizId],
 	);
 	const players = await pool.query<Omit<Run['players'][number], 'answers'> & { runId: number }>(
-		`SELECT p.id, p.run_id AS "runId", p.nickname, p.avatar, p.score, p.rank
+		`SELECT p.id, p.run_id AS "runId", p.nickname, p.email, p.avatar, p.score, p.rank
 		FROM players p JOIN runs r ON r.id = p.run_id
 		WHERE r.quiz_id = $1 ORDER BY p.score DESC`,
 		[quizId],

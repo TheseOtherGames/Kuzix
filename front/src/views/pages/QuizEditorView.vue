@@ -21,6 +21,8 @@ import { uploadPendingImages } from '@/utils/Images';
 const route = useRoute();
 const router = useRouter();
 const quizId = route.params.id as string | undefined;
+// New quizzes take their kind from the dashboard tab (?kind=form); an existing one keeps its own.
+const isForm = (): boolean => quiz.value.kind === 'form';
 const saving = ref(false);
 const hasAnswers = ref(false);
 const warning = ref(false);
@@ -28,16 +30,26 @@ const removing = ref<number | null>(null);
 const confirmingUndo = ref(false);
 const questionsList = ref<HTMLElement | null>(null);
 
-const newQuestion = (): QuestionDraft => ({
+// Form questions start without a right answer (a survey); the switch on each card turns it on.
+const newQuestion = (form: boolean): QuestionDraft => ({
 	type: 'choice',
 	text: '',
 	timeLimit: 20,
 	difficulty: 2,
+	...(form && { graded: false }),
 	...QUESTION_KINDS.choice.create(),
 });
 
+const startKind = route.query.kind === 'form' ? 'form' : 'quiz';
 const quiz = ref<QuizDraft>({
-	title: '', revealMode: 'question', countdown: 3, questions: [newQuestion()],
+	kind: startKind,
+	askName: true,
+	askEmail: true,
+	showScore: true,
+	title: '',
+	revealMode: 'question',
+	countdown: 3,
+	questions: [newQuestion(startKind === 'form')],
 });
 
 // Unsaved-changes workflow: compare against a JSON snapshot of the last loaded/saved state.
@@ -101,7 +113,14 @@ onMounted(async () => {
 		const loaded = await api<Quiz>(`/quizzes/${quizId}`);
 		nextQuestionId = 0;
 		quiz.value = {
-			title: loaded.title, revealMode: loaded.revealMode, countdown: loaded.countdown, questions: loaded.questions,
+			kind: loaded.kind,
+			askName: loaded.askName,
+			askEmail: loaded.askEmail,
+			showScore: loaded.showScore,
+			title: loaded.title,
+			revealMode: loaded.revealMode,
+			countdown: loaded.countdown,
+			questions: loaded.questions,
 		};
 		hasAnswers.value = loaded.hasAnswers;
 		savedState.value = JSON.stringify(quiz.value);
@@ -138,7 +157,7 @@ const confirmRemove = (): void => {
 const canAdd = computed(() => quiz.value.questions.length < limitCap(auth.user?.limits.maxQuestions ?? 0));
 
 const addQuestion = async (): Promise<void> => {
-	quiz.value.questions.push(newQuestion());
+	quiz.value.questions.push(newQuestion(isForm()));
 	await nextTick();
 	questionsList.value?.firstElementChild?.lastElementChild?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 };
@@ -198,6 +217,7 @@ const cancelWarning = (): void => {
 				:dirty="dirty"
 				:saving="saving"
 				:can-add="canAdd"
+				:form="quiz.kind === 'form'"
 				@add="addQuestion"
 				@undo="confirmingUndo = true"
 			/>
@@ -213,6 +233,7 @@ const cancelWarning = (): void => {
 					:color-index="idOf(question)"
 					:index="index"
 					:total="quiz.questions.length"
+					:form="quiz.kind === 'form'"
 					@remove="requestRemove(index)"
 					@move="moveQuestion(index, $event)"
 				/>
@@ -230,9 +251,9 @@ const cancelWarning = (): void => {
 
 		<LeaveModal :open="pendingLeave !== null" :text="t('editor.leaveText')" :saving="saving" @stay="pendingLeave = null" @discard="leave(false)" @save="leave(true)" />
 
-		<ConfirmModal :open="warning" :title="t('editor.warnTitle')" :confirm-label="t('editor.saveAnyway')" :loading="saving" @close="cancelWarning" @confirm="save(true)">
-			<p>{{ t('editor.warnText') }}</p>
-			<p class="muted">{{ t('editor.warnHint') }}</p>
+		<ConfirmModal :open="warning" :title="t(isForm() ? 'form.warnTitle' : 'editor.warnTitle')" :confirm-label="t('editor.saveAnyway')" :loading="saving" @close="cancelWarning" @confirm="save(true)">
+			<p>{{ t(isForm() ? 'form.warnText' : 'editor.warnText') }}</p>
+			<p class="muted">{{ t(isForm() ? 'form.warnHint' : 'editor.warnHint') }}</p>
 		</ConfirmModal>
 	</form>
 </template>

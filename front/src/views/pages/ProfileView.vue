@@ -5,7 +5,7 @@ import BaseModal from '@/views/components/utils/modal/BaseModal.vue';
 import ConfirmModal from '@/views/components/utils/modal/ConfirmModal.vue';
 import LeaveModal from '@/views/components/utils/modal/LeaveModal.vue';
 import PlayerReport from '@/views/components/game/PlayerReport.vue';
-import ProfileTabs from '@/views/components/profile/ProfileTabs.vue';
+import TabBar from '@/views/components/utils/tabs/TabBar.vue';
 import AppearanceCard from '@/views/components/profile/AppearanceCard.vue';
 import ProfileStats from '@/views/components/profile/ProfileStats.vue';
 import GameHistory from '@/views/components/profile/GameHistory.vue';
@@ -179,7 +179,7 @@ const showGame = async (entry: PlayHistoryEntry): Promise<void> => {
 	<div class="profile">
 		<h1>{{ t('profile.title') }}</h1>
 
-		<ProfileTabs :tabs="tabs" :active="tab" :dirty-tab="dirty ? 'profile' : null" @select="setTab" />
+		<TabBar :tabs="tabs" :active="tab" :dirty-tab="dirty ? 'profile' : null" @select="setTab" />
 
 		<section v-if="tab === 'profile'" id="panel-profile" role="tabpanel" aria-labelledby="tab-profile">
 			<AppearanceCard v-model="profile" :dirty="dirty" :saving="saving" :saved="justSaved" @save="save" @undo="undo" />

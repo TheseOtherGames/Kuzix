@@ -53,14 +53,22 @@ const emit = defineEmits<{
 		</Notice>
 		<ul class="facts">
 			<li><strong class="num">{{ quiz.questionsCount }}</strong><span>{{ tp('dash.questions', quiz.questionsCount) }}</span></li>
-			<li><strong class="num">{{ quiz.runsCount }}</strong><span>{{ tp('dash.plays', quiz.runsCount) }}</span></li>
+			<li v-if="quiz.kind === 'form'"><strong class="num">{{ quiz.playersCount }}</strong><span>{{ tp('form.responses', quiz.playersCount) }}</span></li>
+			<li v-else><strong class="num">{{ quiz.runsCount }}</strong><span>{{ tp('dash.plays', quiz.runsCount) }}</span></li>
 			<li v-if="quiz.code"><span>{{ t('dash.code') }}</span><strong class="num code selectable">{{ quiz.code }}</strong></li>
 		</ul>
 
 		<section class="section">
 			<h3 class="section-title">{{ t('dash.sectionPlay') }}</h3>
 			<div class="actions">
-				<template v-if="quiz.isOpen">
+				<template v-if="quiz.kind === 'form'">
+					<template v-if="quiz.isOpen">
+						<BaseButton variant="secondary" @click="emit('share')"><AppIcon name="link" /> {{ t('dash.share') }}</BaseButton>
+						<BaseButton variant="danger" :data-tip="t('form.closeTip')" @click="emit('close')"><AppIcon name="stop" /> {{ t('dash.close') }}</BaseButton>
+					</template>
+					<BaseButton v-else-if="quiz.moderation !== 'banned'" variant="success" :data-tip="t('form.openTip')" @click="emit('open')"><AppIcon name="play" /> {{ t('form.open') }}</BaseButton>
+				</template>
+				<template v-else-if="quiz.isOpen">
 					<BaseButton variant="success" :to="`/host/${quiz.uid}`"><AppIcon name="play" /> {{ t('dash.host') }}</BaseButton>
 					<BaseButton variant="danger" @click="emit('close')"><AppIcon name="stop" /> {{ t('dash.close') }}</BaseButton>
 				</template>
@@ -74,7 +82,7 @@ const emit = defineEmits<{
 			<h3 class="section-title">{{ t('dash.sectionManage') }}</h3>
 			<div class="actions">
 				<BaseButton v-if="!quiz.isOpen" variant="tool" :to="`/quizzes/${quiz.uid}/edit`"><AppIcon name="pencil" />{{ t('dash.edit') }}</BaseButton>
-				<BaseButton v-if="!quiz.source && quiz.moderation !== 'banned'" variant="tool" @click="emit('publish')">
+				<BaseButton v-if="!quiz.source && quiz.moderation !== 'banned' && quiz.kind !== 'form'" variant="tool" @click="emit('publish')">
 					<AppIcon name="globe" />{{ quiz.isPublic ? t('dash.unpublish') : t('dash.publish') }}
 				</BaseButton>
 				<BaseButton v-if="canDuplicate" variant="tool" @click="emit('duplicate')"><AppIcon name="page" />{{ t('dash.duplicate') }}</BaseButton>

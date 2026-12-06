@@ -45,6 +45,7 @@ export const router = createRouter({
 		{ path: '/quizzes/:id/results', component: () => import('@/views/pages/QuizResultsView.vue'), meta: { requiresAuth: true } },
 		{ path: '/host/:id', component: () => import('@/views/pages/HostView.vue'), meta: { requiresAuth: true, immersive: true } },
 		{ path: '/play/:code', component: () => import('@/views/pages/PlayView.vue'), meta: { immersive: true } },
+		{ path: '/forms/:uid', component: () => import('@/views/pages/FormView.vue') },
 		{ path: '/profile/:tab(statistics|settings)?', component: () => import('@/views/pages/ProfileView.vue'), meta: { requiresAuth: true } },
 		{
 			path: '/admin',

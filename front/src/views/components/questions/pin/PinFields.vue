@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Editor: the right area, drawn on the question picture. Each click adds a corner (a segment from the previous one,
-// the shape closes back to the first), corners can be dragged, and the last one undone.
+// the shape closes back to the first), corners can be dragged, and the last one undone. Ungraded (forms): nothing to draw.
 import { computed, ref } from 'vue';
 import PinImage from '@/views/components/questions/pin/PinImage.vue';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
@@ -40,7 +40,7 @@ const move = (event: PointerEvent, pointIndex: number): void => {
 </script>
 
 <template>
-	<fieldset class="pin">
+	<fieldset v-if="question.graded !== false" class="pin">
 		<legend>{{ t('pin.area') }}<InfoTip :text="t('pin.areaInfo')" /></legend>
 		<Notice v-if="!question.image">{{ t('pin.problem.image') }}</Notice>
 		<template v-else>

@@ -13,9 +13,9 @@ const right = computed(() => orders.value.filter((entry) => entry.isCorrect).len
 
 <template>
 	<div class="q-chart">
-		<ReorderChips :items="question.reorder?.items ?? []" tone="good" numbered />
+		<ReorderChips :items="question.reorder?.items ?? []" :tone="question.graded === false ? undefined : 'good'" numbered />
 	</div>
-	<p class="facts">{{ t('reorder.rightCount', { n: right, total: orders.length }) }}</p>
+	<p v-if="question.graded !== false" class="facts">{{ t('reorder.rightCount', { n: right, total: orders.length }) }}</p>
 </template>
 
 <style scoped>

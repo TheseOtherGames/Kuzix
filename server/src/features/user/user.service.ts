@@ -29,6 +29,13 @@ export const cleanUsername = (value: unknown): string => {
 	return username;
 };
 
+export const cleanEmail = (value: unknown): string => {
+	const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+	assert(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 254, 'Invalid email');
+
+	return email;
+};
+
 export const cleanAvatar = (value: unknown): string => {
 	const avatar = typeof value === 'string' ? value.trim() : '';
 	assert(avatar.length >= 1 && avatar.length <= 64, 'Invalid avatar');

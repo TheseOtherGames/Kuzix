@@ -4,7 +4,7 @@ import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import BaseButton from '@/views/components/utils/form/BaseButton.vue';
 import { t } from '@/i18n';
 
-defineProps<{ dirty: boolean; saving: boolean; canAdd: boolean }>();
+defineProps<{ dirty: boolean; saving: boolean; canAdd: boolean; form?: boolean }>();
 const emit = defineEmits<{ add: []; undo: [] }>();
 </script>
 
@@ -17,8 +17,8 @@ const emit = defineEmits<{ add: []; undo: [] }>();
 			<BaseButton variant="ghost" size="sm" :disabled="saving" :data-tip="t('editor.undo')" :aria-label="t('editor.undo')" @click="emit('undo')"><AppIcon name="revert" /></BaseButton>
 		</div>
 		<div class="row">
-			<BaseButton variant="ghost" to="/dashboard">{{ t('common.cancel') }}</BaseButton>
-			<BaseButton type="submit" variant="success" :disabled="!dirty" :loading="saving">{{ t('editor.save') }}</BaseButton>
+			<BaseButton variant="ghost" :to="form ? '/dashboard?tab=forms' : '/dashboard'">{{ t('common.cancel') }}</BaseButton>
+			<BaseButton type="submit" variant="success" :disabled="!dirty" :loading="saving">{{ t(form ? 'form.save' : 'editor.save') }}</BaseButton>
 		</div>
 	</div>
 </template>

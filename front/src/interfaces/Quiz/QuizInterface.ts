@@ -5,6 +5,12 @@ export type RevealMode = 'question' | 'end';
 // phones: players join with the code on their phones. aloud: no phones, players answer out loud in turns, the host judges.
 export type GameMode = 'phones' | 'aloud';
 
+// What a run is: a live game, or a form accepting responses (one player per response).
+export type RunMode = GameMode | 'form';
+
+// quiz: played live. form: filled by anyone with its link (/forms/<uid>) while open; questions may have no right answer.
+export type QuizKind = 'quiz' | 'form';
+
 export interface AnswerDraft {
 	text: string;
 	isCorrect: boolean;
@@ -50,9 +56,19 @@ export interface QuestionDraft {
 	reorder?: ReorderSettings;
 	// Hash for /api/images/:hash (utils/Images.ts); missing or null = no picture (required for pin).
 	image?: string | null;
+	// false = no right or wrong answer (forms only); missing = graded.
+	graded?: boolean;
+	// true = a form response must answer it (forms only); missing = optional.
+	required?: boolean;
 }
 
 export interface QuizDraft {
+	// Missing = quiz (exports made before forms existed).
+	kind?: QuizKind;
+	// Forms only: what each response must give (both off = anonymous), and whether it sees its score once sent. Missing = true.
+	askName?: boolean;
+	askEmail?: boolean;
+	showScore?: boolean;
 	title: string;
 	revealMode: RevealMode;
 	countdown: number;
@@ -69,11 +85,14 @@ export interface Quiz extends QuizDraft {
 
 export interface QuizSummary {
 	uid: string;
+	kind: QuizKind;
 	code: string | null;
 	title: string;
 	isOpen: boolean;
 	questionsCount: number;
 	runsCount: number;
+	// Players over every visible run: a form's responses.
+	playersCount: number;
 	createdAt: string;
 	isPublic: boolean;
 	moderation: Moderation | null;
@@ -146,6 +165,8 @@ export interface PublicProfile {
 export interface RunPlayer {
 	id: number;
 	nickname: string;
+	// Form responses that asked for it; null otherwise.
+	email: string | null;
 	avatar: string;
 	score: number;
 	rank: number | null;
@@ -170,7 +191,7 @@ export interface RunAnswer {
 
 export interface Run {
 	id: number;
-	mode: GameMode;
+	mode: RunMode;
 	startedAt: string;
 	endedAt: string | null;
 	players: RunPlayer[];
@@ -185,4 +206,31 @@ export interface PlayerAnswerDetail {
 	timeMs: number | null;
 	timeLimit: number;
 	correctAnswer: string;
+}
+
+// A form as the people filling it see it (no correct answers). Same fields as a player's question, so the phone pads render it.
+export interface FormView {
+	uid: string;
+	title: string;
+	askName: boolean;
+	askEmail: boolean;
+	questions: FormQuestion[];
+}
+
+export interface FormQuestion {
+	type: QuestionType;
+	text: string;
+	image: string | null;
+	answers: string[];
+	answersCount: number;
+	required: boolean;
+	slider?: Pick<SliderSettings, 'min' | 'max' | 'step'>;
+	items?: string[];
+}
+
+// Sent back after a submission: right answers among the graded questions.
+export interface FormResult {
+	// Missing when the form hides the score.
+	correct?: number;
+	graded?: number;
 }

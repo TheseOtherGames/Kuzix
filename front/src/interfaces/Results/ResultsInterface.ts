@@ -11,7 +11,8 @@ export interface StatTile {
 	ratio?: number | null;
 }
 
-export type AnswerMark = 'none' | 'good' | 'bad';
+// given = answered a question with no right answer (forms).
+export type AnswerMark = 'none' | 'good' | 'bad' | 'given';
 
 export interface PlayerRow {
 	player: RunPlayer;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.10 - 2026-12-06
+- [feat] Forms tab: build forms with the quiz question types
+- [feat] Share a form link, anyone can fill it anytime
+- [feat] Form questions can have a right answer or none
+- [feat] Forms can ask for a name, an email, or neither
+- [feat] Forms can show or hide the score at the end
+- [feat] Form questions can be required
+
 ## 0.8.9 - 2026-12-06
 - [feat] Drag the slider preview to set the right answer
 - [feat] Question pictures carry the Kuzix.fr logo as a watermark

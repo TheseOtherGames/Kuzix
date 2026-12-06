@@ -92,7 +92,8 @@ const onKey = (event: KeyboardEvent): void => {
 @media (max-width: 480px) {
 	.tabs {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
+		grid-auto-columns: 1fr;
+		grid-auto-flow: column;
 		width: 100%;
 		border-radius: var(--radius);
 	}
