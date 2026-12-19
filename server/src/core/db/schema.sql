@@ -81,6 +81,8 @@ CREATE TABLE IF NOT EXISTS quizzes (
 
 -- Seconds of "get ready" countdown shown before each question (0 = none).
 ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS countdown INTEGER NOT NULL DEFAULT 3 CHECK (countdown BETWEEN 0 AND 10);
+-- Full-screen ranking between questions, every N questions (0 = never).
+ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS ranking_every INTEGER NOT NULL DEFAULT 2 CHECK (ranking_every BETWEEN 0 AND 50);
 
 -- Soft delete: players' history still points at deleted quizzes.
 ALTER TABLE quizzes ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;

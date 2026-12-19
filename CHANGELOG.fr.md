@@ -1,5 +1,11 @@
 # Journal des modifications
 
+## 0.8.11 - 2026-12-19
+- [feat] Classement plein écran toutes les 2 questions, réglable par quiz
+- [feat] Les joueurs glissent à leur nouvelle place, les scores défilent
+- [feat] Des flèches montrent qui monte ou descend au classement
+- [fix] Le top 5 ne déborde plus sur la question sur petit écran
+
 ## 0.8.10 - 2026-12-06
 - [feat] Onglet Formulaires : créez des formulaires avec les questions des quiz
 - [feat] Partagez le lien d'un formulaire, chacun le remplit quand il veut

@@ -35,6 +35,10 @@ export interface HostState {
 	countdownSeconds: number;
 	/** Aloud mode: the display hides the answers while the question runs (the remotes still show them). */
 	hideAnswers: boolean;
+	/** Full-screen ranking after every N-th reveal (0 = never). */
+	rankingEvery: number;
+	/** The full-screen ranking is up (reveal phase, before the next question): scores and ranks before the last question. */
+	ranking: { playerId: number; previousScore: number; previousRank: number }[] | null;
 	countdown: CountdownState | null;
 	questionsCount: number;
 	/** Seats allowed by the owner's plan; null until known. */
@@ -133,7 +137,7 @@ export type ClientMessage =
 	| { type: 'rejoin'; playerToken: string }
 	| { type: 'next' }
 	| { type: 'pause'; paused: boolean }
-	| { type: 'settings'; revealMode: RevealMode; countdown: number; hideAnswers: boolean }
+	| { type: 'settings'; revealMode: RevealMode; countdown: number; hideAnswers: boolean; rankingEvery: number }
 	| { type: 'display' }
 	| { type: 'stop' }
 	| { type: 'cancel-question' }

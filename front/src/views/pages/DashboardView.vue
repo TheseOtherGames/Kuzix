@@ -129,6 +129,7 @@ const exportQuiz = (summary: QuizSummary): Promise<void> => run(async () => {
 		title: quiz.title,
 		revealMode: quiz.revealMode,
 		countdown: quiz.countdown,
+		rankingEvery: quiz.rankingEvery,
 		questions: quiz.questions.map(({
 			type, text, timeLimit, difficulty, answers, slider, pin, reorder, image, graded, required,
 		}) => ({

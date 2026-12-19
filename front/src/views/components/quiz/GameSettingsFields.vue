@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Reveal mode + countdown, shared by the quiz editor and the host's live settings popup.
+// Reveal mode + countdown + full-screen ranking, shared by the quiz editor and the host's live settings popup.
 import InfoTip from '@/views/components/utils/tooltip/InfoTip.vue';
 import UnitInput from '@/views/components/utils/form/UnitInput.vue';
 import type { RevealMode } from '@/interfaces/Quiz/QuizInterface';
@@ -7,17 +7,22 @@ import { t } from '@/i18n';
 
 const revealMode = defineModel<RevealMode>('revealMode', { required: true });
 const countdown = defineModel<number>('countdown', { required: true });
+const rankingEvery = defineModel<number>('rankingEvery', { required: true });
 
+// Same bounds as the server (quiz.service.ts).
 const MAX_COUNTDOWN = 10;
+const MAX_RANKING_EVERY = 50;
 
 // Out-of-range or empty input snaps back to the current value instead of being kept.
-const onCountdownChange = (event: Event): void => {
+const models = { countdown, rankingEvery };
+const onIntChange = (event: Event, max: number, name: keyof typeof models): void => {
+	const model = models[name];
 	const input = event.target as HTMLInputElement;
-	const seconds = Number(input.value);
-	if (input.value !== '' && Number.isInteger(seconds) && seconds >= 0 && seconds <= MAX_COUNTDOWN) {
-		countdown.value = seconds;
+	const value = Number(input.value);
+	if (input.value !== '' && Number.isInteger(value) && value >= 0 && value <= max) {
+		model.value = value;
 	} else {
-		input.value = String(countdown.value);
+		input.value = String(model.value);
 	}
 };
 </script>
@@ -36,11 +41,20 @@ const onCountdownChange = (event: Event): void => {
 	</fieldset>
 	<label>
 		{{ t('editor.countdown') }}<InfoTip :text="t('editor.countdownInfo')" />
-		<UnitInput unit="s" min="0" :max="MAX_COUNTDOWN" :model-value="countdown" required @change="onCountdownChange" />
+		<UnitInput unit="s" min="0" :max="MAX_COUNTDOWN" :model-value="countdown" required @change="onIntChange($event, MAX_COUNTDOWN, 'countdown')" />
+	</label>
+	<!-- Scores hidden until the end: no ranking to show between questions. -->
+	<label v-if="revealMode === 'question'">
+		{{ t('host.rankingEvery') }}<InfoTip :text="t('host.rankingEveryInfo')" />
+		<UnitInput class="ranking-every" :unit="t('host.rankingEveryUnit')" min="0" :max="MAX_RANKING_EVERY" :model-value="rankingEvery" required @change="onIntChange($event, MAX_RANKING_EVERY, 'rankingEvery')" />
 	</label>
 </template>
 
 <style scoped>
+.ranking-every :deep(input) {
+	padding-right: 6rem;
+}
+
 .reveal {
 	display: flex;
 	flex-direction: column;

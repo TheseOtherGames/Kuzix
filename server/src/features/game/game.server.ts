@@ -5,7 +5,7 @@ import type { GameMode, Quiz } from '../quiz/quiz.types';
 import { verifyToken } from '../auth/auth.service';
 import { assert, HttpError } from '../../core/httpError';
 import { createLimiter } from '../../core/rateLimit';
-import { findQuizIdByCode, findQuizIdByUid, getOpenRun, getQuiz, MAX_COUNTDOWN } from '../quiz/quiz.service';
+import { findQuizIdByCode, findQuizIdByUid, getOpenRun, getQuiz, MAX_COUNTDOWN, MAX_RANKING_EVERY } from '../quiz/quiz.service';
 import { cleanAvatar, cleanUsername, findUserById } from '../user/user.service';
 import { PLANS } from '../user/plans';
 import { limitCap, UNLIMITED } from '../user/roles';
@@ -121,7 +121,8 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 			assert(message.revealMode === 'question' || message.revealMode === 'end', 'Invalid reveal mode');
 			assert(Number.isInteger(message.countdown) && message.countdown >= 0 && message.countdown <= MAX_COUNTDOWN, 'Invalid countdown');
 			assert(typeof message.hideAnswers === 'boolean', 'Invalid settings');
-			session.game.setSettings(message.revealMode, message.countdown, message.hideAnswers);
+			assert(Number.isInteger(message.rankingEvery) && message.rankingEvery >= 0 && message.rankingEvery <= MAX_RANKING_EVERY, 'Invalid settings');
+			session.game.setSettings(message.revealMode, message.countdown, message.hideAnswers, message.rankingEvery);
 
 			return session;
 		}

@@ -72,6 +72,8 @@ export interface QuizDraft {
 	title: string;
 	revealMode: RevealMode;
 	countdown: number;
+	/** Full-screen ranking every N questions during a game (0 = never). */
+	rankingEvery: number;
 	questions: QuestionDraft[];
 }
 

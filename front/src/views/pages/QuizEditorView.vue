@@ -49,6 +49,7 @@ const quiz = ref<QuizDraft>({
 	title: '',
 	revealMode: 'question',
 	countdown: 3,
+	rankingEvery: 2,
 	questions: [newQuestion(startKind === 'form')],
 });
 
@@ -120,6 +121,7 @@ onMounted(async () => {
 			title: loaded.title,
 			revealMode: loaded.revealMode,
 			countdown: loaded.countdown,
+			rankingEvery: loaded.rankingEvery,
 			questions: loaded.questions,
 		};
 		hasAnswers.value = loaded.hasAnswers;

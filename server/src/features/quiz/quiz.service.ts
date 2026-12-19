@@ -14,6 +14,9 @@ import { assertImagesExist } from '../image/image.service';
 const CODE_CHARS = '0123456789';
 export const MAX_COUNTDOWN = 10;
 const DEFAULT_COUNTDOWN = 3;
+// Highest "ranking every N questions" (quiz setting and live game setting).
+export const MAX_RANKING_EVERY = 50;
+const DEFAULT_RANKING_EVERY = 2;
 
 const generateCode = (): string => {
 	return Array.from({ length: 6 }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join('');
@@ -35,6 +38,8 @@ export const parseQuizInput = (body: unknown, limits: PlanLimits, storedKind?: Q
 	// Missing in files exported before the setting existed: fall back to the default.
 	const countdown = input.countdown ?? DEFAULT_COUNTDOWN;
 	assert(isIntBetween(countdown, 0, MAX_COUNTDOWN), `Countdown must be 0 to ${MAX_COUNTDOWN} seconds`);
+	const rankingEvery = input.rankingEvery ?? DEFAULT_RANKING_EVERY;
+	assert(isIntBetween(rankingEvery, 0, MAX_RANKING_EVERY), `Ranking must be every 0 to ${MAX_RANKING_EVERY} questions`);
 	assert(Array.isArray(input.questions) && input.questions.length >= 1 && input.questions.length <= maxQuestions, `A quiz needs 1 to ${maxQuestions} questions`);
 	const questions = input.questions.map((question, index) => {
 		const label = `Question ${index + 1}`;
@@ -70,6 +75,7 @@ export const parseQuizInput = (body: unknown, limits: PlanLimits, storedKind?: Q
 		title: input.title.trim(),
 		revealMode: input.revealMode,
 		countdown,
+		rankingEvery,
 		questions,
 	};
 };
@@ -119,7 +125,7 @@ export const createQuiz = async (ownerId: number, input: QuizInput, source: Quiz
 
 	return withTransaction(async (client) => {
 		const { rows } = await client.query<{ id: number; uid: string }>(
-			'INSERT INTO quizzes (owner_id, kind, ask_name, ask_email, show_score, title, reveal_mode, countdown, source_id, synced_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id, uid',
+			'INSERT INTO quizzes (owner_id, kind, ask_name, ask_email, show_score, title, reveal_mode, countdown, source_id, synced_at, ranking_every) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, uid',
 			[
 				ownerId,
 				input.kind,
@@ -131,6 +137,7 @@ export const createQuiz = async (ownerId: number, input: QuizInput, source: Quiz
 				input.countdown,
 				source?.id ?? null,
 				source?.syncedAt ?? null,
+				input.rankingEvery,
 			],
 		);
 		await insertQuestions(client, rows[0].id, input);
@@ -157,7 +164,7 @@ export const updateQuiz = async (quiz: Quiz, input: QuizInput, syncedAt: string 
 	assert(!(await getOpenRun(quizId)), 'Close this quiz before editing it', 409);
 	await withTransaction(async (client) => {
 		await client.query(
-			'UPDATE quizzes SET title = $2, reveal_mode = $3, countdown = $4, updated_at = now(), synced_at = coalesce($5, synced_at), ask_name = $6, ask_email = $7, show_score = $8 WHERE id = $1',
+			'UPDATE quizzes SET title = $2, reveal_mode = $3, countdown = $4, updated_at = now(), synced_at = coalesce($5, synced_at), ask_name = $6, ask_email = $7, show_score = $8, ranking_every = $9 WHERE id = $1',
 			[
 				quizId,
 				title,
@@ -167,6 +174,7 @@ export const updateQuiz = async (quiz: Quiz, input: QuizInput, syncedAt: string 
 				input.askName,
 				input.askEmail,
 				input.showScore,
+				input.rankingEvery,
 			],
 		);
 		await client.query('DELETE FROM player_answers WHERE question_id IN (SELECT id FROM questions WHERE quiz_id = $1)', [quizId]);
@@ -178,7 +186,7 @@ export const updateQuiz = async (quiz: Quiz, input: QuizInput, syncedAt: string 
 // includeDeleted: admin previews only; owners and players never see a deleted quiz.
 export const getQuiz = async (quizId: number, includeDeleted = false): Promise<Quiz | null> => {
 	const { rows } = await pool.query<Omit<Quiz, 'questions'>>(
-		'SELECT id, uid, code, owner_id AS "ownerId", kind, ask_name AS "askName", ask_email AS "askEmail", show_score AS "showScore", title, reveal_mode AS "revealMode", countdown FROM quizzes WHERE id = $1 AND ($2 OR deleted_at IS NULL)',
+		'SELECT id, uid, code, owner_id AS "ownerId", kind, ask_name AS "askName", ask_email AS "askEmail", show_score AS "showScore", title, reveal_mode AS "revealMode", countdown, ranking_every AS "rankingEvery" FROM quizzes WHERE id = $1 AND ($2 OR deleted_at IS NULL)',
 		[quizId, includeDeleted],
 	);
 	if (!rows[0]) {
@@ -326,6 +334,7 @@ const toInput = (quiz: Quiz): QuizInput => ({
 	title: quiz.title,
 	revealMode: quiz.revealMode,
 	countdown: quiz.countdown,
+	rankingEvery: quiz.rankingEvery,
 	questions: quiz.questions,
 });
 

@@ -42,6 +42,9 @@ export class Game {
 	revealMode: RevealMode;
 	countdownSeconds: number;
 	hideAnswers = false;
+	// Full-screen ranking after every N-th reveal (0 = never), shown on the first `next` of that reveal.
+	rankingEvery: number;
+	private showingRanking = false;
 	protected index = -1;
 	private countdownEndsAt = 0;
 	private pausedRemainingMs = 0;
@@ -58,6 +61,7 @@ export class Game {
 	constructor(readonly quiz: Quiz, readonly runId: number) {
 		this.revealMode = quiz.revealMode;
 		this.countdownSeconds = quiz.countdown;
+		this.rankingEvery = quiz.rankingEvery;
 	}
 
 	protected get question() {
@@ -210,6 +214,13 @@ export class Game {
 
 			return;
 		}
+		if (this.phase === 'reveal' && !this.showingRanking && this.rankingDue()) {
+			this.showingRanking = true;
+			this.broadcast();
+
+			return;
+		}
+		this.showingRanking = false;
 		this.index++;
 		if (this.countdownSeconds > 0) {
 			this.phase = 'countdown';
@@ -340,10 +351,11 @@ export class Game {
 		this.broadcast();
 	}
 
-	setSettings(revealMode: RevealMode, countdownSeconds: number, hideAnswers: boolean): void {
+	setSettings(revealMode: RevealMode, countdownSeconds: number, hideAnswers: boolean, rankingEvery: number): void {
 		this.revealMode = revealMode;
 		this.countdownSeconds = countdownSeconds;
 		this.hideAnswers = hideAnswers;
+		this.rankingEvery = rankingEvery;
 		this.broadcast();
 	}
 
@@ -429,6 +441,26 @@ export class Game {
 		}
 	}
 
+	// Never on the last question (the podium follows) nor when scores are hidden until the end.
+	private rankingDue(): boolean {
+		return this.rankingEvery > 0 && this.revealMode === 'question' && (this.index + 1) % this.rankingEvery === 0;
+	}
+
+	// Scores and ranks before the last question (the ranking the room saw before it), so the ranking screen can
+	// start from there and move each player to their new place. Never "before the last N questions": on the first
+	// ranking that is the start of the game, everyone tied at 0, and nothing would move.
+	private rankingState(): HostState['ranking'] {
+		// Switching to "scores at the end" mid-ranking hides it at once.
+		if (!this.showingRanking || this.revealMode !== 'question') {
+			return null;
+		}
+		const players = [...this.players.values()];
+		const previous = players.map((player) => player.score - (player.answers.get(this.index)?.points ?? 0));
+		const previousRanks = computeRanks(previous);
+
+		return players.map((player, playerIndex) => ({ playerId: player.id, previousScore: previous[playerIndex], previousRank: previousRanks[playerIndex] }));
+	}
+
 	private ranks(): Map<number, number> {
 		const players = [...this.players.values()];
 		const ranks = computeRanks(players.map((player) => player.score));
@@ -466,6 +498,8 @@ export class Game {
 			revealMode: this.revealMode,
 			countdownSeconds: this.countdownSeconds,
 			hideAnswers: this.hideAnswers,
+			rankingEvery: this.rankingEvery,
+			ranking: this.rankingState(),
 			countdown: this.countdownState(),
 			questionsCount: this.questionsCount,
 			maxPlayers: this.maxPlayers,

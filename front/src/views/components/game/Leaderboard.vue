@@ -18,9 +18,14 @@ const props = defineProps<{
 	limit?: number;
 	highlightId?: number;
 	selectable?: boolean;
+	/** Rank movement shown next to the score (full-screen ranking), by entry id. */
+	moves?: Record<number, 'up' | 'down' | 'same'>;
 }>();
 
 const emit = defineEmits<{ select: [entry: LeaderboardEntry] }>();
+
+const MOVE_SYMBOLS = { up: '▲', down: '▼', same: '=' } as const;
+const MOVE_LABELS = { up: 'host.rankUp', down: 'host.rankDown', same: 'host.rankSame' } as const;
 
 const MEDALS = ['medal-gold', 'medal-silver', 'medal-bronze'];
 const RANK_COLORS = ['var(--color-3)', 'var(--color-2)', 'var(--color-6)'];
@@ -29,7 +34,8 @@ const visible = computed(() => props.entries.slice(0, props.limit ?? props.entri
 </script>
 
 <template>
-	<ol class="leaderboard">
+	<!-- TransitionGroup: rows slide to their new place when the order changes. -->
+	<TransitionGroup tag="ol" name="row" class="leaderboard">
 		<li v-for="entry in visible" :key="entry.id">
 			<component
 				:is="selectable ? 'button' : 'div'"
@@ -43,10 +49,11 @@ const visible = computed(() => props.entries.slice(0, props.limit ?? props.entri
 				<span class="avatar" aria-hidden="true"><AvatarIcon :value="entry.avatar" /></span>
 				<span class="name"><NameTag :name="entry.nickname" :look="entry.avatar" /></span>
 				<span class="score">{{ entry.score }}</span>
+				<span v-if="moves?.[entry.id]" class="move" :class="moves[entry.id]" role="img" :aria-label="t(MOVE_LABELS[moves[entry.id]])">{{ MOVE_SYMBOLS[moves[entry.id]] }}</span>
 			</component>
 		</li>
-		<li v-if="!entries.length" class="muted">{{ t('common.noPlayers') }}</li>
-	</ol>
+		<li v-if="!entries.length" key="empty" class="muted">{{ t('common.noPlayers') }}</li>
+	</TransitionGroup>
 </template>
 
 <style scoped>
@@ -116,6 +123,38 @@ li:nth-child(3) .row {
 .score {
 	font-weight: 700;
 	font-variant-numeric: tabular-nums;
+}
+
+.move {
+	min-width: 1.2em;
+	font-weight: 800;
+	text-align: center;
+	color: var(--text-muted);
+	animation: pop 0.35s ease-out backwards;
+}
+
+.move.up {
+	color: var(--success);
+}
+
+.move.down {
+	color: var(--danger);
+}
+
+.row-move {
+	transition: transform 1s cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+/* Climbers slide over the rows they overtake, not under them. */
+li:has(.move.up) {
+	position: relative;
+	z-index: 1;
+}
+
+@keyframes pop {
+	from {
+		transform: scale(0);
+	}
 }
 
 @keyframes slide-in {

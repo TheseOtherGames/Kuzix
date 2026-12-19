@@ -11,9 +11,10 @@ const props = defineProps<{
 	countdown: number;
 	/** Aloud mode only: null hides the option. */
 	hideAnswers: boolean | null;
+	rankingEvery: number;
 }>();
 
-type Settings = { revealMode: RevealMode; countdown: number; hideAnswers: boolean };
+type Settings = { revealMode: RevealMode; countdown: number; hideAnswers: boolean; rankingEvery: number };
 
 const emit = defineEmits<{ close: []; change: [settings: Settings] }>();
 
@@ -23,6 +24,7 @@ const send = (change: Partial<Settings>): void => {
 		revealMode: change.revealMode ?? props.revealMode,
 		countdown: change.countdown ?? props.countdown,
 		hideAnswers: change.hideAnswers ?? props.hideAnswers ?? false,
+		rankingEvery: change.rankingEvery ?? props.rankingEvery,
 	});
 };
 </script>
@@ -33,8 +35,10 @@ const send = (change: Partial<Settings>): void => {
 			<GameSettingsFields
 				:reveal-mode="revealMode"
 				:countdown="countdown"
+				:ranking-every="rankingEvery"
 				@update:reveal-mode="send({ revealMode: $event })"
 				@update:countdown="send({ countdown: $event })"
+				@update:ranking-every="send({ rankingEvery: $event })"
 			/>
 			<label v-if="hideAnswers !== null" class="option">
 				<input type="checkbox" role="switch" :checked="hideAnswers" @change="send({ hideAnswers: ($event.target as HTMLInputElement).checked })" />

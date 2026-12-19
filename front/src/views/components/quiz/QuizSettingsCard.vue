@@ -32,7 +32,7 @@ const FORM_OPTIONS = [{ key: 'askName', label: 'form.askName', info: 'form.askNa
 				<span>{{ t(option.label) }}</span><InfoTip :text="t(option.info)" />
 			</label>
 		</div>
-		<GameSettingsFields v-else v-model:reveal-mode="quiz.revealMode" v-model:countdown="quiz.countdown" />
+		<GameSettingsFields v-else v-model:reveal-mode="quiz.revealMode" v-model:countdown="quiz.countdown" v-model:ranking-every="quiz.rankingEvery" />
 		<p class="muted count">{{ tp('editor.count', quiz.questions.length) }} / {{ formatLimit(maxQuestions) }}</p>
 		<Notice v-if="hasAnswers" class="notice">{{ t(quiz.kind === 'form' ? 'form.playedNotice' : 'editor.playedNotice') }}</Notice>
 	</BaseCard>

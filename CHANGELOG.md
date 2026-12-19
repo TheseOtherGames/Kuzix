@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.11 - 2026-12-19
+- [feat] Full-screen ranking every 2 questions, set it per quiz
+- [feat] Ranking rows slide to their new place, scores count up
+- [feat] Arrows show who moved up or down in the ranking
+- [fix] Top 5 no longer overlaps the question on short screens
+
 ## 0.8.10 - 2026-12-06
 - [feat] Forms tab: build forms with the quiz question types
 - [feat] Share a form link, anyone can fill it anytime

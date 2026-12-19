@@ -71,6 +71,8 @@ export interface QuizInput {
 	title: string;
 	revealMode: RevealMode;
 	countdown: number;
+	// Full-screen ranking every N questions during a game (0 = never).
+	rankingEvery: number;
 	questions: QuestionInput[];
 }
 
@@ -97,6 +99,7 @@ export interface Quiz {
 	title: string;
 	revealMode: RevealMode;
 	countdown: number;
+	rankingEvery: number;
 	questions: Question[];
 }
 

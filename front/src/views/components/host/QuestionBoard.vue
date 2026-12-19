@@ -267,10 +267,40 @@ const verdict = computed(() => {
 .side {
 	display: flex;
 	flex-direction: column;
-	justify-content: center;
+	/* Stretched to the stage row (not centred on its content): the top 5 can never grow over the question.
+	   "safe" keeps the top visible when the column is full. */
+	align-self: stretch;
+	justify-content: safe center;
 	gap: 0.75rem;
 	min-height: 0;
 	overflow: hidden;
+}
+
+.side > * {
+	flex-shrink: 0;
+}
+
+/* The top 5 gives way first on short screens: compact rows sized from the height. Rows that don't fit
+   wrap into a second column, clipped out of view, so no row is ever cut in half. */
+.side > :deep(ol.leaderboard) {
+	flex-shrink: 1;
+	flex-wrap: wrap;
+	min-height: 0;
+	overflow: hidden;
+	gap: clamp(0.2rem, 0.8vh, 0.5rem);
+	font-size: clamp(0.8rem, 2vh, 1.1rem);
+}
+
+.side :deep(ol.leaderboard > li) {
+	width: 100%;
+}
+
+.side :deep(.row) {
+	padding-block: clamp(0.15rem, 0.8vh, 0.6rem);
+}
+
+.side :deep(.avatar) {
+	font-size: 1.3em;
 }
 
 @media (max-width: 860px) {

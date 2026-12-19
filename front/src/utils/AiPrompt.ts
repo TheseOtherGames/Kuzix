@@ -59,6 +59,7 @@ export const buildAiPrompt = (ai: AiPromptOptions, maxQuestions: number): string
 		title: 'Quiz title',
 		revealMode: 'question',
 		countdown: 3,
+		rankingEvery: 2,
 		questions: used.map((type) => QUESTION_KINDS[type].aiExample!),
 	};
 

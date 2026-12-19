@@ -13,6 +13,7 @@ import HostLobby from '@/views/components/host/HostLobby.vue';
 import JoinPanel from '@/views/components/host/JoinPanel.vue';
 import QuestionBoard from '@/views/components/host/QuestionBoard.vue';
 import FinalRanking from '@/views/components/host/FinalRanking.vue';
+import RankingScreen from '@/views/components/host/RankingScreen.vue';
 import HostSettingsModal from '@/views/components/host/HostSettingsModal.vue';
 import PlayersModal from '@/views/components/host/PlayersModal.vue';
 import RemoteControl from '@/views/components/host/RemoteControl.vue';
@@ -70,7 +71,7 @@ const togglePause = (): void => socket.send({ type: 'pause', paused: !state.valu
 const showHere = (): void => socket.send({ type: 'display' });
 const judge = (index: Guess | null): void => socket.send({ type: 'judge', index });
 const addPlayer = (nickname: string): void => socket.send({ type: 'add-player', nickname, avatar: randomBase() });
-const sendSettings = (settings: { revealMode: RevealMode; countdown: number; hideAnswers: boolean }): void => socket.send({ type: 'settings', ...settings });
+const sendSettings = (settings: { revealMode: RevealMode; countdown: number; hideAnswers: boolean; rankingEvery: number }): void => socket.send({ type: 'settings', ...settings });
 
 const askKick = (player: PlayerPublic): void => {
 	playersOpen.value = false;
@@ -226,6 +227,8 @@ const regenerateCode = async (): Promise<void> => {
 			projected
 		/>
 
+		<RankingScreen v-else-if="state.ranking" :players="state.players" :ranking="state.ranking" :next-label="nextLabel" @next="next" />
+
 		<QuestionBoard
 			v-else-if="state.question && (state.phase === 'question' || state.phase === 'reveal')"
 			:state="state"
@@ -247,6 +250,7 @@ const regenerateCode = async (): Promise<void> => {
 			:reveal-mode="state.revealMode"
 			:countdown="state.countdownSeconds"
 			:hide-answers="state.mode === 'aloud' ? state.hideAnswers : null"
+			:ranking-every="state.rankingEvery"
 			@close="settingsOpen = false"
 			@change="sendSettings"
 		/>
