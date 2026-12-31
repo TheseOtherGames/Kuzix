@@ -44,15 +44,17 @@ const claimPendingScore = async (): Promise<void> => {
 
 // The callback only trusts a token when this tab started the social login: a crafted
 // /auth/callback#token=… link would otherwise log the visitor into someone else's account.
-export const startOAuth = (): void => {
-	sessionStorage.setItem(OAUTH_STARTED_KEY, '1');
+// Keeps where to go once logged in.
+export const startOAuth = (redirect: string): void => {
+	sessionStorage.setItem(OAUTH_STARTED_KEY, redirect);
 };
 
-export const consumeOAuth = (): boolean => {
-	const started = sessionStorage.getItem(OAUTH_STARTED_KEY) !== null;
+// Where to go after the login, null when this tab started none.
+export const consumeOAuth = (): string | null => {
+	const redirect = sessionStorage.getItem(OAUTH_STARTED_KEY);
 	sessionStorage.removeItem(OAUTH_STARTED_KEY);
 
-	return started;
+	return redirect;
 };
 
 // Mirrors the server rule in auth.service.ts cleanPassword.

@@ -3,7 +3,7 @@ import type { PlayHistoryEntry } from './user.types';
 import { readBearer, requireAuth } from '../auth/auth.middleware';
 import { cleanPassword, signToken } from '../auth/auth.service';
 import { assert, HttpError } from '../../core/httpError';
-import { abortGame } from '../game/game.registry';
+import { abortGame, dropHosts } from '../game/game.registry';
 import { closeOwnerRuns, getPublicProfile, listOwnReports, listQuizzes } from '../quiz/quiz.service';
 import {changePassword,
 	claimPlayer,
@@ -47,6 +47,7 @@ userRouter.patch('/me', async (req, res) => {
 userRouter.put('/me/password', async (req, res) => {
 	const currentPassword = typeof req.body?.currentPassword === 'string' ? req.body.currentPassword : '';
 	await changePassword(req.userId!, currentPassword, cleanPassword(req.body?.newPassword));
+	dropHosts(req.userId!);
 	res.json({ token: signToken(req.userId!) });
 });
 
@@ -60,16 +61,16 @@ userRouter.delete('/me', async (req, res) => {
 
 // Only what the player did: no ids, no other players, no quiz answer key.
 const exportGame = async ({ playerId, playersCount: _, ...game }: PlayHistoryEntry): Promise<object> => {
-	const answers = await getPlayerAnswers(playerId);
+	const answers = await getPlayerAnswers(playerId, true);
 
 	return {
 		...game,
 		answers: answers.map(({
-			question, answer, isCorrect, points, timeMs,
+			question, answer, graded, isCorrect, points, timeMs,
 		}) => ({
 			question,
 			answer,
-			isCorrect,
+			isCorrect: graded ? isCorrect : null,
 			points,
 			timeMs,
 		})),
@@ -105,7 +106,7 @@ userRouter.get('/me/history/:playerId', async (req, res) => {
 	if (!Number.isInteger(playerId) || !(await isPlayerOwnedBy(playerId, req.userId!))) {
 		throw new HttpError(404, 'Game not found');
 	}
-	res.json(await getPlayerAnswers(playerId));
+	res.json(await getPlayerAnswers(playerId, true));
 });
 
 userRouter.post('/me/claim', async (req, res) => {

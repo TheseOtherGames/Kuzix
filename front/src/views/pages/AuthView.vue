@@ -74,7 +74,7 @@ const submit = async (): Promise<void> => {
 				</BaseButton>
 			</form>
 
-			<OAuthProviders />
+			<OAuthProviders :redirect="redirect" />
 
 			<p class="switch muted">
 				<template v-if="isRegister">
@@ -98,73 +98,6 @@ const submit = async (): Promise<void> => {
 	display: flex;
 	flex-direction: column;
 	gap: 1rem;
-}
-
-.divider {
-	display: flex;
-	align-items: center;
-	gap: 0.75rem;
-	margin: 1.5rem 0 1rem;
-	font-size: 0.9rem;
-}
-
-.divider::before,
-.divider::after {
-	content: '';
-	flex: 1;
-	border-top: 2px dashed var(--border);
-}
-
-.providers {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
-	gap: 0.75rem;
-}
-
-/* Brand colours are fixed by Google/GitHub guidelines, so they stay hex instead of palette tokens */
-.providers .provider {
-	padding-left: 0.4rem;
-	justify-content: flex-start;
-	gap: 0.6rem;
-}
-
-.providers .google {
-	--btn-color: #d93025;
-	--btn-on: #ffffff;
-}
-
-.providers .github {
-	--btn-color: #24292f;
-	--btn-on: #ffffff;
-}
-
-.providers .provider:hover {
-	outline: 2px solid var(--accent-line);
-	outline-offset: -2px;
-}
-
-.provider-icon {
-	display: grid;
-	place-items: center;
-	width: 2.2rem;
-	height: 2.2rem;
-	flex: none;
-	border-radius: 50%;
-	background: #ffffff;
-}
-
-.provider-icon svg {
-	width: 1.3rem;
-	height: 1.3rem;
-}
-
-.provider:hover .provider-icon {
-	animation: wiggle 0.4s;
-}
-
-@keyframes wiggle {
-	30% { transform: rotate(-12deg) scale(1.1); }
-	70% { transform: rotate(8deg) scale(1.1); }
 }
 
 .switch {

@@ -19,6 +19,8 @@ export interface PlayerRow {
 	run: Run;
 	rank: number | null;
 	correct: number;
+	// Questions with a right answer this player was asked.
+	graded: number;
 	accuracy: string;
 	avgTime: string;
 	strip: AnswerMark[];

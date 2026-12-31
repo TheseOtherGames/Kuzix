@@ -82,8 +82,11 @@ export class Game {
 		return computePoints(this.question.difficulty, elapsedMs, this.question.timeLimit);
 	}
 
+	// Nobody connected is a network blip, not an answer: the clock keeps running for those who come back.
 	protected everyoneAnswered(): boolean {
-		return [...this.players.values()].filter((player) => player.ws).every((player) => player.answers.has(this.index));
+		const connected = [...this.players.values()].filter((player) => player.ws);
+
+		return connected.length ? connected.every((player) => player.answers.has(this.index)) : !this.players.size;
 	}
 
 	// The first device shows the board; later ones are remotes until they take the display with showHere.
@@ -117,8 +120,12 @@ export class Game {
 		this.broadcast();
 	}
 
+	private isOver(): boolean {
+		return this.phase === 'end';
+	}
+
 	async addPlayer(ws: WebSocket | null, nickname: string, avatar: string, userId: number | null, maxPlayers: number): Promise<GamePlayer> {
-		if (this.phase === 'end') {
+		if (this.isOver()) {
 			throw new HttpError(409, 'This game is over');
 		}
 		// No limit (Infinity) shows as null to the host: no seat counter.
@@ -138,6 +145,10 @@ export class Game {
 				avatar,
 			],
 		).finally(() => this.joining--);
+		// The game may have been stopped during the insert.
+		if (this.isOver()) {
+			throw new HttpError(409, 'This game is over');
+		}
 		const player: GamePlayer = {
 			id: rows[0].id, token, nickname, avatar, score: 0, ws, answers: new Map(),
 		};
@@ -378,10 +389,25 @@ export class Game {
 		}
 	}
 
+	// Ends the game and lets go of every socket: one still attached could keep driving this dead game, or end the quiz's next run.
 	abort(): void {
 		this.clearTimer();
-		this.hostSockets().forEach((ws) => send(ws, { type: 'closed' }));
-		this.players.forEach((player) => send(player.ws, { type: 'closed' }));
+		this.phase = 'end';
+		const sockets = [...this.hostSockets(), ...[...this.players.values()].flatMap((player) => player.ws ?? [])];
+		this.display = null;
+		this.remotes.clear();
+		this.players.forEach((player) => {
+			player.ws = null;
+		});
+		sockets.forEach((ws) => {
+			send(ws, { type: 'closed' });
+			ws.close();
+		});
+	}
+
+	// The owner's sessions were revoked: every host device must come back with a valid token.
+	dropHosts(): void {
+		this.hostSockets().forEach((ws) => ws.close());
 	}
 
 	protected closeQuestionIfAllAnswered(): boolean {
@@ -461,9 +487,15 @@ export class Game {
 		return players.map((player, playerIndex) => ({ playerId: player.id, previousScore: previous[playerIndex], previousRank: previousRanks[playerIndex] }));
 	}
 
+	// Points of the running question stay out of every snapshot until its reveal: a score going up right after
+	// answering would tell the player (and the room) which answer is right.
+	private shownScore(player: GamePlayer): number {
+		return player.score - (this.phase === 'question' ? player.answers.get(this.index)?.points ?? 0 : 0);
+	}
+
 	private ranks(): Map<number, number> {
 		const players = [...this.players.values()];
-		const ranks = computeRanks(players.map((player) => player.score));
+		const ranks = computeRanks(players.map((player) => this.shownScore(player)));
 
 		return new Map(players.map((player, playerIndex) => [player.id, ranks[playerIndex]]));
 	}
@@ -511,7 +543,7 @@ export class Game {
 					id: player.id,
 					nickname: player.nickname,
 					avatar: player.avatar,
-					score: player.score,
+					score: this.shownScore(player),
 					rank: ranks.get(player.id)!,
 					connected: Boolean(player.ws),
 					answered: player.answers.has(this.index),
@@ -559,7 +591,7 @@ export class Game {
 			me: {
 				nickname: player.nickname,
 				avatar: player.avatar,
-				score: showScores ? player.score : null,
+				score: showScores ? this.shownScore(player) : null,
 				rank: showScores ? this.ranks().get(player.id)! : null,
 			},
 			question: question && {
@@ -583,14 +615,16 @@ export class Game {
 
 	// O(n) per player, so O(n²) per broadcast; fine for classroom-sized rooms.
 	private aheadOf(player: GamePlayer): PlayerState['ahead'] {
-		let closest: GamePlayer | null = null;
+		const score = this.shownScore(player);
+		let closest: PlayerState['ahead'] = null;
 		for (const other of this.players.values()) {
-			if (other.score > player.score && (!closest || other.score < closest.score)) {
-				closest = other;
+			const gap = this.shownScore(other) - score;
+			if (gap > 0 && (!closest || gap < closest.gap)) {
+				closest = { nickname: other.nickname, avatar: other.avatar, gap };
 			}
 		}
 
-		return closest && { nickname: closest.nickname, avatar: closest.avatar, gap: closest.score - player.score };
+		return closest;
 	}
 
 	private sendHost(): void {

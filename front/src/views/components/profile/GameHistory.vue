@@ -20,7 +20,7 @@ const emit = defineEmits<{ show: [entry: PlayHistoryEntry] }>();
 						<strong>{{ entry.quizTitle }}</strong>
 						<span class="muted">{{ new Date(entry.playedAt).toLocaleDateString(locale) }}</span>
 					</span>
-					<span class="score">
+					<span v-if="entry.score !== null" class="score">
 						{{ t('common.pts', { n: entry.score }) }}
 						<span class="muted">{{ entry.rank ? `#${entry.rank}` : '–' }} / {{ entry.playersCount }}</span>
 					</span>

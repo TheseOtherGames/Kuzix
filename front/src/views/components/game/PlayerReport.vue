@@ -4,25 +4,28 @@ import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import AvatarIcon from '@/views/components/utils/image/AvatarIcon.vue';
 import { computed } from 'vue';
 import type { PlayerAnswerDetail } from '@/interfaces/Quiz/QuizInterface';
+import type { AnswerMark } from '@/interfaces/Results/ResultsInterface';
 import { t } from '@/i18n';
 import ProgressBar from '@/views/components/utils/progress/ProgressBar.vue';
 
 const MEDALS = ['medal-gold', 'medal-silver', 'medal-bronze'];
 
 const props = defineProps<{
-	player: { avatar: string; nickname: string; score: number; rank: number | null };
+	player: { avatar: string; nickname: string; score: number | null; rank: number | null };
 	playersCount?: number;
 	answers: PlayerAnswerDetail[];
 }>();
 
 const summary = computed(() => {
-	const answered = props.answers.filter((entry) => entry.timeMs !== null);
+	const answered = props.answers.filter((entry) => entry.answer !== null);
+	const graded = props.answers.filter((entry) => entry.graded).length;
 	const correct = props.answers.filter((entry) => entry.isCorrect).length;
 	const totalMs = answered.reduce((sum, entry) => sum + (entry.timeMs ?? 0), 0);
 
 	return {
+		graded,
 		correct,
-		accuracy: props.answers.length ? Math.round((correct / props.answers.length) * 100) : 0,
+		accuracy: graded ? Math.round((correct / graded) * 100) : 0,
 		avgSeconds: answered.length ? (totalMs / answered.length / 1000).toFixed(1) : '–',
 		maxPoints: props.answers.reduce((sum, entry) => sum + entry.maxPoints, 0),
 	};
@@ -37,9 +40,12 @@ const rankLabel = computed(() => {
 	return props.playersCount ? t('report.rankOf', { rank, n: props.playersCount }) : t('report.rank', { rank });
 });
 
-const state = (entry: PlayerAnswerDetail): 'good' | 'bad' | 'none' => {
-	if (entry.timeMs === null) {
+const state = (entry: PlayerAnswerDetail): AnswerMark => {
+	if (entry.answer === null) {
 		return 'none';
+	}
+	if (!entry.graded) {
+		return 'given';
 	}
 
 	return entry.isCorrect ? 'good' : 'bad';
@@ -58,18 +64,18 @@ const timeRatio = (entry: PlayerAnswerDetail): number => {
 				<strong class="name"><NameTag :name="player.nickname" :look="player.avatar" /></strong>
 				<span class="rank"><AppIcon :name="MEDALS[(player.rank ?? 99) - 1] ?? 'medal'" /> {{ rankLabel }}</span>
 			</div>
-			<div class="score">
+			<div v-if="player.score !== null && summary.graded" class="score">
 				<span class="score-value">{{ player.score }}</span>
 				<span class="muted">/ {{ t('common.pts', { n: summary.maxPoints }) }}</span>
 			</div>
 		</header>
 
 		<div class="tiles">
-			<div class="tile" style="--tile-color: var(--color-4)">
-				<span class="tile-value">{{ summary.correct }}/{{ answers.length }}</span>
+			<div v-if="summary.graded" class="tile" style="--tile-color: var(--color-4)">
+				<span class="tile-value">{{ summary.correct }}/{{ summary.graded }}</span>
 				<span class="tile-label">{{ t('report.correct') }}</span>
 			</div>
-			<div class="tile" style="--tile-color: var(--color-2)">
+			<div v-if="summary.graded" class="tile" style="--tile-color: var(--color-2)">
 				<span class="tile-value">{{ summary.accuracy }}%</span>
 				<span class="tile-label">{{ t('report.accuracy') }}</span>
 			</div>
@@ -95,10 +101,10 @@ const timeRatio = (entry: PlayerAnswerDetail): number => {
 				<div class="content">
 					<strong class="question">{{ entry.question }}</strong>
 					<span class="line">
-						<AppIcon class="mark" :name="entry.isCorrect ? 'check' : 'cross'" />
+						<AppIcon v-if="entry.graded" class="mark" :name="entry.isCorrect ? 'check' : 'cross'" />
 						{{ t('report.yourAnswer') }} <em>{{ entry.answer ?? t('common.noAnswer') }}</em>
 					</span>
-					<span v-if="!entry.isCorrect && entry.correctAnswer" class="line muted">
+					<span v-if="entry.graded && !entry.isCorrect && entry.correctAnswer" class="line muted">
 						{{ t('report.correctAnswer') }} <em>{{ entry.correctAnswer }}</em>
 					</span>
 					<span v-if="entry.timeMs !== null" class="time">
@@ -106,7 +112,7 @@ const timeRatio = (entry: PlayerAnswerDetail): number => {
 						<span class="muted">{{ t('report.seconds', { n: (entry.timeMs / 1000).toFixed(1) }) }} / {{ t('report.seconds', { n: entry.timeLimit }) }}</span>
 					</span>
 				</div>
-				<span class="points">
+				<span v-if="entry.graded" class="points">
 					+{{ entry.points }}
 					<span class="muted">/ {{ entry.maxPoints }}</span>
 				</span>
@@ -233,6 +239,10 @@ const timeRatio = (entry: PlayerAnswerDetail): number => {
 	background: var(--danger);
 }
 
+.segment.given {
+	background: var(--accent);
+}
+
 .list {
 	display: flex;
 	flex-direction: column;
@@ -258,6 +268,10 @@ const timeRatio = (entry: PlayerAnswerDetail): number => {
 
 .item.bad {
 	--state-color: var(--danger);
+}
+
+.item.given {
+	--state-color: var(--accent);
 }
 
 .number {

@@ -4,6 +4,8 @@ import pg from 'pg';
 import { config } from '../config';
 
 export const pool = new pg.Pool({ connectionString: config.databaseUrl });
+// An idle connection dropped by PostgreSQL (restart) must not stop the server: the pool opens a new one.
+pool.on('error', (error) => console.error('Idle database connection lost', error));
 
 export const migrate = async (): Promise<void> => {
 	const sql = await readFile(path.join(import.meta.dirname, 'schema.sql'), 'utf8');

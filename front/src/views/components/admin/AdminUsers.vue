@@ -63,7 +63,7 @@ onMounted(load);
 								<AvatarIcon :value="user.avatar" /> {{ user.username }}
 							</button>
 						</td>
-						<td class="muted selectable">{{ user.email ?? '—' }}</td>
+						<td class="muted selectable">{{ user.email ?? '–' }}</td>
 						<td><span class="badge">{{ user.plan }}</span></td>
 						<td class="num">{{ user.quizzes }}</td>
 						<td class="num">{{ user.gamesPlayed }}</td>

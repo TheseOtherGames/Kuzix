@@ -10,14 +10,14 @@ const router = useRouter();
 onMounted(async () => {
 	const params = new URLSearchParams(location.hash.slice(1));
 	const token = params.get('token');
-	if (token && consumeOAuth()) {
+	const redirect = consumeOAuth();
+	if (token && redirect) {
 		await login(token);
 		toast.success(t('auth.loggedIn'));
-		router.replace('/');
+		router.replace(redirect);
 	} else {
-		consumeOAuth();
 		toast.error(params.get('error') ?? t('auth.loginFailed'));
-		router.replace('/login');
+		router.replace({ path: '/login', query: redirect && redirect !== '/' ? { redirect } : {} });
 	}
 });
 </script>

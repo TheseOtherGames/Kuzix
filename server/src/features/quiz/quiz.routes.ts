@@ -141,5 +141,5 @@ quizRouter.get('/:id/players/:playerId', requireQuizOwner, async (req, res) => {
 	if (!Number.isInteger(playerId) || !(await isPlayerInQuiz(playerId, req.quiz!.id))) {
 		throw new HttpError(404, 'Player not found');
 	}
-	res.json(await getPlayerAnswers(playerId));
+	res.json(await getPlayerAnswers(playerId, false));
 });

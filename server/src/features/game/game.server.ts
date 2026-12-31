@@ -1,8 +1,9 @@
 import type { IncomingMessage, Server } from 'node:http';
-import { WebSocketServer, type WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 import type { ClientMessage } from './game.types';
 import type { GameMode, Quiz } from '../quiz/quiz.types';
-import { verifyToken } from '../auth/auth.service';
+import { readActiveToken } from '../auth/auth.middleware';
+import { config } from '../../core/config';
 import { assert, HttpError } from '../../core/httpError';
 import { createLimiter } from '../../core/rateLimit';
 import { findQuizIdByCode, findQuizIdByUid, getOpenRun, getQuiz, MAX_COUNTDOWN, MAX_RANKING_EVERY } from '../quiz/quiz.service';
@@ -46,11 +47,14 @@ const loadGame = async (quiz: Quiz): Promise<Game | null> => {
 const codeGuesses = createLimiter(60, 60_000);
 
 export const findGameByCode = async (raw: unknown, ip: string | null): Promise<Game | null> => {
-	assert(!ip || !codeGuesses.wait(ip), 'Too many wrong codes, try again in a minute', 429);
+	const checkGuesses = (): void => assert(!ip || !codeGuesses.wait(ip), 'Too many wrong codes, try again in a minute', 429);
+	checkGuesses();
 	const code = String(raw).toLowerCase();
 	const quizId = /^[a-z0-9]{6}$/.test(code) ? await findQuizIdByCode(code) : null;
 	const quiz = quizId ? await getQuiz(quizId) : null;
 	const game = quiz ? await loadGame(quiz) : null;
+	// Again after the lookup: a burst of parallel guesses all pass the first check before any of them is counted.
+	checkGuesses();
 	if (!game && ip) {
 		codeGuesses.hit(ip);
 	}
@@ -72,7 +76,8 @@ const clientIp = (req: IncomingMessage): string | null => {
 const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, session: Session | null): Promise<Session | null> => {
 	switch (message.type) {
 		case 'host': {
-			const userId = verifyToken(String(message.token))?.userId ?? null;
+			assert(!session, 'Already in a game', 409);
+			const userId = await readActiveToken(message.token);
 			const quizId = await findQuizIdByUid(message.quizUid);
 			const quiz = quizId ? await getQuiz(quizId) : null;
 			assert(quiz && userId === quiz.ownerId, 'Quiz not found', 404);
@@ -89,7 +94,7 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 			assert(!session, 'Already in a game', 409);
 			const game = await findGameByCode(message.code, ip);
 			assert(game, 'No open quiz with this code', 404);
-			const userId = message.token ? verifyToken(String(message.token))?.userId ?? null : null;
+			const userId = await readActiveToken(message.token);
 			assert(userId !== game.quiz.ownerId, 'You cannot join your own quiz, host it instead', 403);
 			// The owner's plan sets the seat count (read per join, so an upgrade applies to the open game).
 			const maxPlayers = limitCap((await findUserById(game.quiz.ownerId))?.limits.maxPlayers ?? PLANS.free.maxPlayers);
@@ -98,6 +103,7 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 			return { game, player };
 		}
 		case 'rejoin': {
+			assert(!session, 'Already in a game', 409);
 			const found = findPlayerByToken(String(message.playerToken));
 			assert(found, 'Your game session has expired', 410);
 			found.game.attachPlayer(found.player, ws);
@@ -183,13 +189,45 @@ const handle = async (ws: WebSocket, ip: string | null, message: ClientMessage, 
 	}
 };
 
+const HEARTBEAT_MS = 30_000;
+// Fits a reorder answer of over 250 full-length items; a role allowing more would need answers sent as positions.
+const MAX_PAYLOAD = 64 * 1024;
+// Per socket and heartbeat: far above a host dragging a settings slider, low enough to stop a flood (each message may query or broadcast).
+const MAX_MESSAGES = 300;
+
+// Browsers always send Origin: only our own pages may open a game socket. Compared without the port, which nginx's $host drops.
+// No Origin = not a browser, where the header proves nothing anyway.
+export const isAllowedOrigin = (origin: string | undefined, host: string | undefined): boolean => {
+	const from = origin && URL.parse(origin)?.hostname;
+
+	return !origin || Boolean(from && (from === URL.parse(`http://${host}`)?.hostname || from === URL.parse(config.frontUrl)?.hostname));
+};
+
 export const attachGameServer = (server: Server): void => {
-	const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 4096 });
+	const wss = new WebSocketServer({
+		server,
+		path: '/ws',
+		maxPayload: MAX_PAYLOAD,
+		verifyClient: ({ origin, req }: { origin?: string; req: IncomingMessage }) => isAllowedOrigin(origin, req.headers.host),
+	});
 	wss.on('connection', (ws, req) => {
 		const ip = clientIp(req);
 		let session: Session | null = null;
 		// One message at a time per socket, so each one sees the session the previous one left (no double join).
 		let queue = Promise.resolve();
+		let received = 0;
+		let alive = true;
+		// Drops dead connections (no pong) and sockets that never took a seat: clients send their greeting as soon as they connect.
+		const heartbeat = setInterval(() => {
+			if (!alive || !session) {
+				ws.terminate();
+
+				return;
+			}
+			alive = false;
+			received = 0;
+			ws.ping();
+		}, HEARTBEAT_MS);
 		const receive = async (raw: string): Promise<void> => {
 			let message: ClientMessage;
 			try {
@@ -197,12 +235,15 @@ export const attachGameServer = (server: Server): void => {
 			} catch {
 				return;
 			}
+			if (typeof message !== 'object' || message === null) {
+				return;
+			}
 			try {
-				const next = await handle(ws, ip, message, session);
-				if (next && next.game !== session?.game) {
+				session = await handle(ws, ip, message, session);
+				// Left while joining: the close event came before there was a session to detach.
+				if (ws.readyState !== WebSocket.OPEN) {
 					session?.game.disconnect(ws);
 				}
-				session = next;
 			} catch (error) {
 				if (!(error instanceof HttpError)) {
 					console.error(error);
@@ -210,10 +251,24 @@ export const attachGameServer = (server: Server): void => {
 				send(ws, { type: 'error', message: error instanceof HttpError ? error.message : 'Something went wrong' });
 			}
 		};
+		// Without a listener, a protocol error (a frame over maxPayload, bad UTF-8) is an uncaught exception that stops the
+		// whole server. ws closes the socket itself.
+		ws.on('error', () => {});
+		ws.on('pong', () => {
+			alive = true;
+		});
 		ws.on('message', (raw) => {
+			received += 1;
+			if (received > MAX_MESSAGES) {
+				ws.terminate();
+			}
+			if (ws.readyState !== WebSocket.OPEN) {
+				return;
+			}
 			queue = queue.then(() => receive(raw.toString()));
 		});
 		ws.on('close', () => {
+			clearInterval(heartbeat);
 			session?.game.disconnect(ws);
 		});
 	});

@@ -40,7 +40,8 @@ export const parseQuizInput = (body: unknown, limits: PlanLimits, storedKind?: Q
 	assert(isIntBetween(countdown, 0, MAX_COUNTDOWN), `Countdown must be 0 to ${MAX_COUNTDOWN} seconds`);
 	const rankingEvery = input.rankingEvery ?? DEFAULT_RANKING_EVERY;
 	assert(isIntBetween(rankingEvery, 0, MAX_RANKING_EVERY), `Ranking must be every 0 to ${MAX_RANKING_EVERY} questions`);
-	assert(Array.isArray(input.questions) && input.questions.length >= 1 && input.questions.length <= maxQuestions, `A quiz needs 1 to ${maxQuestions} questions`);
+	assert(Array.isArray(input.questions) && input.questions.length >= 1, 'A quiz needs at least one question');
+	assert(input.questions.length <= maxQuestions, 'Too many questions for your plan');
 	const questions = input.questions.map((question, index) => {
 		const label = `Question ${index + 1}`;
 		assert(question && isString(question.text, 300), `${label}: text is required (max 300 characters)`);
@@ -394,7 +395,12 @@ export const setPublic = async (quizId: number, isPublic: boolean): Promise<void
 
 // A duplicated copy stays a copy, so it can still pull and can't be republished as someone's own.
 export const duplicateQuiz = async (quiz: Quiz): Promise<string> => {
-	const { rows } = await pool.query<{ id: number | null; syncedAt: string }>('SELECT source_id AS id, synced_at::text AS "syncedAt" FROM quizzes WHERE id = $1', [quiz.id]);
+	const { rows } = await pool.query<{ id: number | null; syncedAt: string; banned: boolean }>(
+		`SELECT source_id AS id, synced_at::text AS "syncedAt", moderation IS NOT DISTINCT FROM 'banned' AS banned FROM quizzes WHERE id = $1`,
+		[quiz.id],
+	);
+	// The duplicate would carry no flag and could be opened and published again.
+	assert(!rows[0].banned, 'This quiz was banned by a moderator', 403);
 
 	return createQuiz(quiz.ownerId, toInput(quiz), rows[0].id ? { id: rows[0].id, syncedAt: rows[0].syncedAt } : null);
 };

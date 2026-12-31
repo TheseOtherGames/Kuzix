@@ -15,13 +15,18 @@ const required = (name: string): string => {
 	return value;
 };
 
+// The value from .env.example is public: anyone could sign a login token for any account.
+if (process.env.NODE_ENV === 'production' && process.env.JWT_SECRET === 'change-me') {
+	throw new Error('Set JWT_SECRET to a random value, e.g. `openssl rand -hex 32`');
+}
+
 export const config = {
-	port: Number(process.env.PORT ?? 3000),
+	port: Number(process.env.PORT || 3000),
 	// DATABASE_URL overrides; otherwise built from the same POSTGRES_* vars docker-compose.yml uses.
 	databaseUrl:
 		process.env.DATABASE_URL ||
 		`postgres://${encodeURIComponent(required('POSTGRES_USER'))}:${encodeURIComponent(required('POSTGRES_PASSWORD'))}` +
-			`@${process.env.POSTGRES_HOST ?? 'localhost'}:${process.env.POSTGRES_PORT ?? 5432}/${encodeURIComponent(required('POSTGRES_DB'))}`,
+			`@${process.env.POSTGRES_HOST ?? 'localhost'}:${process.env.POSTGRES_PORT || 5432}/${encodeURIComponent(required('POSTGRES_DB'))}`,
 	jwtSecret: required('JWT_SECRET'),
 	frontUrl: process.env.FRONT_URL ?? 'http://localhost:5173',
 	serverUrl: process.env.SERVER_URL ?? 'http://localhost:5173',

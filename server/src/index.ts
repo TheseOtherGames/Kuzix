@@ -16,10 +16,16 @@ import { attachGameServer, findGameByCode } from './features/game/game.server';
 const app = express();
 // Behind nginx: take the client IP from X-Forwarded-For, but only when the proxy is local.
 app.set('trust proxy', 'loopback');
-app.use(express.json({ limit: '1mb' }));
 // Generous per-IP limits: a whole classroom can share one IP. Gameplay itself is on the WebSocket.
 app.use('/api', rateLimit(600, 60_000));
-app.use(['/api/auth/login', '/api/auth/register', '/api/auth/verify'], rateLimit(30, 60_000));
+app.use([
+	'/api/auth/login',
+	'/api/auth/register',
+	'/api/auth/verify',
+	'/api/users/me/password',
+], rateLimit(30, 60_000));
+// After the limits, so a blocked client costs no parsing.
+app.use(express.json({ limit: '1mb' }));
 app.use('/api/auth', authRouter);
 app.use('/api/users', userRouter);
 app.use('/api/quizzes', quizRouter);

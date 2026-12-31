@@ -108,10 +108,12 @@ export const findOrCreateOAuthUser = async (provider: string, profile: OAuthProf
 			user = existing.rows[0];
 		}
 		if (!user) {
+			// Provider names can be shorter than ours allow ("Li" becomes "Player Li").
+			const name = profile.username.trim().slice(0, 24).trim();
 			const created = await client.query<UserRow>(
 				`INSERT INTO users (email, username, email_verified_at)
 				VALUES ($1, $2, CASE WHEN $1::text IS NULL THEN NULL ELSE now() END) RETURNING ${USER_COLUMNS}`,
-				[email, profile.username.slice(0, 24)],
+				[email, name.length >= 3 ? name : `Player ${name}`.trim()],
 			);
 			user = created.rows[0];
 		}
@@ -170,13 +172,19 @@ export const claimPlayer = async (userId: number, playerToken: string): Promise<
 	}
 };
 
+// Players only read back finished runs: during one, their report holds the answer key and their score says which answer was right.
+const FINISHED_PLAYERS = 'players p JOIN runs r ON r.id = p.run_id AND r.ended_at IS NOT NULL';
+// A form set not to show the score: whoever filled it must not read it back from their profile either.
+const HIDDEN_SCORE = "(q.kind = 'form' AND NOT q.show_score)";
+const SCORED_PLAYERS = `${FINISHED_PLAYERS} JOIN quizzes q ON q.id = r.quiz_id AND NOT ${HIDDEN_SCORE}`;
+
 export const getHistory = async (userId: number): Promise<PlayHistoryEntry[]> => {
 	const { rows } = await pool.query<PlayHistoryEntry>(
-		`SELECT p.id AS "playerId", q.title AS "quizTitle", p.nickname, p.avatar, p.score, p.rank,
+		`SELECT p.id AS "playerId", q.title AS "quizTitle", p.nickname, p.avatar,
+			CASE WHEN NOT ${HIDDEN_SCORE} THEN p.score END AS score, CASE WHEN NOT ${HIDDEN_SCORE} THEN p.rank END AS rank,
 			(SELECT count(*)::int FROM players o WHERE o.run_id = p.run_id) AS "playersCount",
 			p.joined_at AS "playedAt"
-		FROM players p
-		JOIN runs r ON r.id = p.run_id
+		FROM ${FINISHED_PLAYERS}
 		JOIN quizzes q ON q.id = r.quiz_id
 		WHERE p.user_id = $1
 		ORDER BY p.joined_at DESC`,
@@ -192,16 +200,18 @@ export const listRoleCatalog = async (): Promise<RoleCatalog> => {
 	return { plan: PLANS.free, roles: rows.map((row) => readRole(row).role!) };
 };
 
+// Accuracy (answered, correct) only counts questions with a right answer: a form may have others.
 export const getStats = async (userId: number): Promise<UserStats> => {
 	const { rows } = await pool.query<UserStats>(
 		`SELECT
-			(SELECT count(*)::int FROM players WHERE user_id = $1) AS "gamesPlayed",
-			(SELECT coalesce(sum(score), 0)::int FROM players WHERE user_id = $1) AS "totalScore",
-			(SELECT min(rank) FROM players WHERE user_id = $1) AS "bestRank",
+			(SELECT count(*)::int FROM ${FINISHED_PLAYERS} WHERE p.user_id = $1) AS "gamesPlayed",
+			(SELECT coalesce(sum(p.score), 0)::int FROM ${SCORED_PLAYERS} WHERE p.user_id = $1) AS "totalScore",
+			(SELECT min(p.rank) FROM ${SCORED_PLAYERS} WHERE p.user_id = $1) AS "bestRank",
 			count(pa.*)::int AS answered,
 			count(pa.*) FILTER (WHERE pa.is_correct)::int AS correct
-		FROM players p
+		FROM ${SCORED_PLAYERS}
 		JOIN player_answers pa ON pa.player_id = p.id
+		JOIN questions qu ON qu.id = pa.question_id AND qu.graded
 		WHERE p.user_id = $1 AND (pa.answer_id IS NOT NULL OR pa.value IS NOT NULL OR pa.pin_x IS NOT NULL OR pa.item_order IS NOT NULL)`,
 		[userId],
 	);
@@ -209,39 +219,43 @@ export const getStats = async (userId: number): Promise<UserStats> => {
 	return rows[0];
 };
 
-// Includes unanswered questions of the run's quiz so the player sees what they missed.
+// Includes unanswered questions of the run's quiz so the player sees what they missed (out loud: only the ones they were asked).
+// asPlayer: read by the player, not the owner: a form that hides its score comes back as if nothing was graded.
 // Texts per question type: choice from answers, slider from the guessed value and its correct range (a new type adds its own coalesce branch).
 // Pin: the spot as "x%, y%" of the picture; it has no correct answer text (the report hides an empty one).
 // Reorder: the items in the order given, and in the right order, joined with spaces.
-export const getPlayerAnswers = async (playerId: number): Promise<PlayerAnswerDetail[]> => {
+export const getPlayerAnswers = async (playerId: number, asPlayer: boolean): Promise<PlayerAnswerDetail[]> => {
 	const { rows } = await pool.query<PlayerAnswerDetail>(
 		`SELECT qu.text AS question, coalesce(a.text, pa.value::text, round(pa.pin_x * 100) || '%, ' || round(pa.pin_y * 100) || '%',
 			(SELECT string_agg(ri.text, ' ' ORDER BY given.ord) FROM unnest(pa.item_order) WITH ORDINALITY AS given(position, ord)
-				JOIN question_reorder_items ri ON ri.question_id = qu.id AND ri.position = given.position)) AS answer, coalesce(pa.is_correct, false) AS "isCorrect",
-			coalesce(pa.points, 0) AS points, pa.time_ms AS "timeMs",
-			qu.time_limit AS "timeLimit", qu.difficulty * $2 AS "maxPoints",
-			coalesce(
+				JOIN question_reorder_items ri ON ri.question_id = qu.id AND ri.position = given.position)) AS answer,
+			shown.graded, shown.graded AND coalesce(pa.is_correct, false) AS "isCorrect",
+			CASE WHEN shown.graded THEN coalesce(pa.points, 0) ELSE 0 END AS points, pa.time_ms AS "timeMs",
+			qu.time_limit AS "timeLimit", CASE WHEN shown.graded THEN qu.difficulty * $2 ELSE 0 END AS "maxPoints",
+			CASE WHEN shown.graded THEN coalesce(
 				(SELECT string_agg(ca.text, ' / ' ORDER BY ca.position) FROM answers ca WHERE ca.question_id = qu.id AND ca.is_correct),
 				CASE WHEN s.correct_min = s.correct_max THEN s.correct_min::text ELSE s.correct_min || ' - ' || s.correct_max END,
 				(SELECT string_agg(ri.text, ' ' ORDER BY ri.position) FROM question_reorder_items ri WHERE ri.question_id = qu.id),
 				''
-			) AS "correctAnswer"
+			) ELSE '' END AS "correctAnswer"
 		FROM players p
 		JOIN runs r ON r.id = p.run_id
-		JOIN questions qu ON qu.quiz_id = r.quiz_id
+		JOIN quizzes q ON q.id = r.quiz_id
+		JOIN questions qu ON qu.quiz_id = q.id
+		CROSS JOIN LATERAL (SELECT qu.graded AND NOT ($3 AND ${HIDDEN_SCORE}) AS graded) shown
 		LEFT JOIN player_answers pa ON pa.player_id = p.id AND pa.question_id = qu.id
 		LEFT JOIN answers a ON a.id = pa.answer_id
 		LEFT JOIN question_sliders s ON s.question_id = qu.id
-		WHERE p.id = $1
+		WHERE p.id = $1 AND (r.mode <> 'aloud' OR pa.player_id IS NOT NULL)
 		ORDER BY qu.position`,
-		[playerId, POINTS_PER_DIFFICULTY],
+		[playerId, POINTS_PER_DIFFICULTY, asPlayer],
 	);
 
 	return rows;
 };
 
 export const isPlayerOwnedBy = async (playerId: number, userId: number): Promise<boolean> => {
-	const { rowCount } = await pool.query('SELECT 1 FROM players WHERE id = $1 AND user_id = $2', [playerId, userId]);
+	const { rowCount } = await pool.query(`SELECT 1 FROM ${FINISHED_PLAYERS} WHERE p.id = $1 AND p.user_id = $2`, [playerId, userId]);
 
 	return Boolean(rowCount);
 };
@@ -256,6 +270,8 @@ export const deleteAccount = async (userId: number): Promise<void> => {
 			`UPDATE users SET email = NULL, password_hash = NULL, username = $2, deleted_at = now() WHERE id = $1`,
 			[userId, DELETED_USERNAME],
 		);
+		// What their games and form responses kept of who they are.
+		await client.query('UPDATE players SET email = NULL, nickname = $2 WHERE user_id = $1', [userId, DELETED_USERNAME]);
 	});
 };
 

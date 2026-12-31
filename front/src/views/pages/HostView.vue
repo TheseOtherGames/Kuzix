@@ -53,7 +53,7 @@ const socket = new GameSocket(
 		} else if (message.type === 'closed') {
 			toast.info(t('host.closed'));
 			socket.close();
-			router.replace('/');
+			router.replace('/dashboard');
 		}
 	},
 );

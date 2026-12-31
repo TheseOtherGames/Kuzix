@@ -8,7 +8,7 @@ description: Launch Kuzix locally (PostgreSQL, server, Vite front), verify a cha
 ## Normal dev run
 
 ```
-npm run dev   # server :3000 (tsx watch) + front :5173 (Vite, proxies /api and /ws to :3000)
+npm run dev   # server on PORT of server/.env, default 3000 (tsx watch) + front :5173 (Vite, proxies /api and /ws to the same PORT)
 ```
 
 Production-like run: `npm run build` (Vite → `front/dist`, minified with oxc + lightningcss, no sourcemaps; also emits `sitemap.xml`, `robots.txt`, `llms.txt` from `FRONT_URL` in `server/.env`), then `npm start`: the server serves `front/dist` on :3000 (`/assets` cached 1 year immutable, other GETs fall back to `index.html`, unknown `/api/*` stays a JSON 404). Set `FRONT_URL` and `SERVER_URL` to the server's public URL before building/running in production.
@@ -17,16 +17,7 @@ This needs `server/.env` (copy it from `server/.env.example`) with `POSTGRES_USE
 
 ## Isolated test run (does not touch the user's DB or .env)
 
-**First run `lsof -i :3000 -sTCP:LISTEN`.** The user often has `npm run dev` running; if :3000 is taken, the test server fails with `EADDRINUSE` and a script hitting :3000 silently talks to the user's dev server and DB. In that case start the test server on `PORT=3001` and point the script there (the Vite proxy still targets :3000). For browser checks, run Vite from a scratchpad config that reuses the real one and repoints the proxy:
-
-```js
-// <scratchpad>/vite.test.config.mjs (.mjs: a .ts there is loaded as CommonJS). The real config is a function: call it, don't spread it.
-import base from '<repo>/front/vite.config.ts';
-export default (env) => {
-	const config = base(env);
-	return { ...config, server: { ...config.server, proxy: { '/api': 'http://localhost:3001', '/ws': { target: 'ws://localhost:3001', ws: true } } } };
-};
-```
+**First run `lsof -i :3000 -sTCP:LISTEN`.** The user often has `npm run dev` running; if :3000 is taken, the test server fails with `EADDRINUSE` and a script hitting :3000 silently talks to the user's dev server and DB. In that case start both the test server and Vite with the same spare port inline (`PORT=3055`): the Vite proxy (`front/vite.config.ts`) reads `PORT` from the environment, then `server/.env`, default 3000. The user's `.env` may set another port than 3000: check that one too (`grep ^PORT server/.env`).
 
 Check :3000 again right before each scripted run, not only at the start of the session: the user may start `npm run dev` in between, and a script pointed at :3000 then writes to their dev database.
 
@@ -36,7 +27,7 @@ Navigating a DevTools-driven page away does **not** close its WebSockets unless 
 
 Headless `--screenshot` hangs when combined with `--user-data-dir`. For logged-in pages, start Chrome with `--remote-debugging-port=9333` and drive it over the DevTools WebSocket from a Node script (`Page.navigate`, `Runtime.evaluate`, `Page.captureScreenshot`; enable `Emulation.setFocusEmulationEnabled` so `:focus` styles like tooltips render). Set `localStorage['kuzix-locale']` to `'fr'` to check the French UI.
 
-To log in, set `localStorage['kuzix-token'] = '<jwt>'` (`Runtime.evaluate` on any app page) once with a scratchpad `--user-data-dir`, then reload and reuse that dir for the next shots. Loading `/auth/callback#token=<jwt>` directly no longer works: the callback only accepts a token when the same tab clicked a social login button (`startOAuth` / `consumeOAuth` in `utils/Auth.ts`, a `sessionStorage` flag).
+To log in, set `localStorage['kuzix-token'] = '<jwt>'` (`Runtime.evaluate` on any app page) once with a scratchpad `--user-data-dir`, then reload and reuse that dir for the next shots. Loading `/auth/callback#token=<jwt>` directly no longer works: the callback only accepts a token when the same tab clicked a social login button (`startOAuth(redirect)` / `consumeOAuth()` in `utils/Auth.ts`, a `sessionStorage` entry holding the page to go back to).
 
 The user's machine already listens on 5432, so use a throwaway container on another port:
 
@@ -44,11 +35,11 @@ The user's machine already listens on 5432, so use a throwaway container on anot
 podman run -d --rm --name kuzix-pg-test -e POSTGRES_USER=kuzix -e POSTGRES_PASSWORD=kuzix -e POSTGRES_DB=kuzix -p 55432:5432 docker.io/library/postgres:17-alpine
 ```
 
-Start the server with variables set inline, which take priority over `.env`. Start Vite on a spare port; its proxy still targets :3000.
+Start the server with variables set inline, which take priority over `.env`. Always pass `SMTP_HOST=` (empty): otherwise the `.env` mail settings apply, sign-up answers 202 without a token and emails go out. Start Vite on a spare port, with the same `PORT` so its proxy targets the test server.
 
 ```
-DATABASE_URL=postgres://kuzix:kuzix@localhost:55432/kuzix JWT_SECRET=test PORT=3000 timeout 300 npx tsx server/src/index.ts > <scratchpad>/server.log 2>&1 &
-timeout 300 npx vite --config front/vite.config.ts --port 5199 > <scratchpad>/vite.log 2>&1 &
+DATABASE_URL=postgres://kuzix:kuzix@localhost:55432/kuzix JWT_SECRET=test SMTP_HOST= PORT=3000 timeout 300 npx tsx server/src/index.ts > <scratchpad>/server.log 2>&1 &
+PORT=3000 timeout 300 npx vite --config front/vite.config.ts --port 5199 > <scratchpad>/vite.log 2>&1 &
 ```
 
 ## End-to-end game script
@@ -92,6 +83,6 @@ kill $(lsof -ti :3000) $(lsof -ti :5199); podman stop kuzix-pg-test; rm -rf fron
 
 ## Production deploy
 
-`.github/workflows/deploy.yml` (push to `main` or manual): `npm ci`, typecheck, tests, `npm run build` (with repo variables `FRONT_URL`, plus optional `UMAMI_URL` + `UMAMI_WEBSITE_ID` passed as `VITE_UMAMI_*`; `front/src/main.ts` injects the Umami `script.js` only when both are set), then rsync over SSH (secrets `REMOTE_HOST`, `REMOTE_PORT`, `REMOTE_USER`, `REMOTE_PATH`, `SSH_PRIVATE_KEY`) of `front/dist`, `server/` (never its `.env`), `package*.json`, `docker-compose.yml`, `scripts/`, `deploy/` into `REMOTE_PATH`, then on the host `npm ci --omit=dev`, `docker compose --env-file server/.env up -d --wait db`, `systemctl --user restart kuzix`.
+`.github/workflows/deploy.yml` (push to `main` or manual): `npm ci`, typecheck, tests, `npm run build` (with repo variables `FRONT_URL`, plus optional `UMAMI_URL` + `UMAMI_WEBSITE_ID` passed as `VITE_UMAMI_*`; `front/src/main.ts` injects the Umami `script.js` only when both are set), then rsync over SSH (secrets `REMOTE_HOST`, `REMOTE_PORT`, `REMOTE_USER`, `REMOTE_PATH`, `SSH_PRIVATE_KEY`) of `front/dist`, `server/` (never its `.env`), `package*.json`, `docker-compose.yml`, `scripts/` into `REMOTE_PATH` (not `deploy/`: copy `nginx.conf` and `kuzix.service` by hand when they change), then on the host `npm ci --omit=dev`, `docker compose --env-file server/.env up -d --wait db`, `systemctl --user restart kuzix`.
 
 Host: nginx (`deploy/nginx.conf`) serves `front/dist` itself and proxies `/api` and `/ws` (upgrade) to Node :3000, run by the systemd user unit `deploy/kuzix.service` (needs `loginctl enable-linger`). PostgreSQL runs from `docker-compose.yml` (data in `./data`, bound to 127.0.0.1:`POSTGRES_PORT` (default 5432, start with `docker compose --env-file server/.env up -d db` so it is picked up), credentials `POSTGRES_*` from `server/.env`). `scripts/db-backup.sh` (cron; `BACKUP_DIR`, default `./backups`; `BACKUP_KEEP_DAYS`, default 14) writes `kuzix-<date>.sql.gz` via `pg_dump --clean --if-exists` inside the container; `scripts/db-restore.sh <file> [-y]` replays it in one transaction (stop the app first).

@@ -151,14 +151,14 @@ const run = async (): Promise<void> => {
 			</label>
 
 			<dl class="facts">
-				<div><dt>{{ t('admin.info.email') }}</dt><dd class="selectable">{{ user.email ?? '—' }}</dd></div>
+				<div><dt>{{ t('admin.info.email') }}</dt><dd class="selectable">{{ user.email ?? '–' }}</dd></div>
 				<div><dt>{{ t('admin.info.joined') }}</dt><dd>{{ formatDate(user.createdAt) }}</dd></div>
 				<div><dt>{{ t('admin.info.login') }}</dt><dd>
 					<template v-if="user.hasPassword || user.providers.length">
 						<span v-if="user.hasPassword" class="login">{{ t('admin.info.password') }}</span>
 						<span v-for="provider in user.providers" :key="provider" class="login provider">{{ provider }}</span>
 					</template>
-					<template v-else>—</template>
+					<template v-else>–</template>
 				</dd></div>
 				<div><dt>{{ t('admin.col.games') }}</dt><dd>{{ user.gamesPlayed }}</dd></div>
 				<div><dt>{{ t('admin.info.score') }}</dt><dd>{{ user.totalScore.toLocaleString(locale) }}</dd></div>

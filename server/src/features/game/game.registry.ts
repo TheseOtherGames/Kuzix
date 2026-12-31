@@ -9,6 +9,14 @@ export const abortGame = (quizId: number): void => {
 	games.delete(quizId);
 };
 
+export const dropHosts = (ownerId: number): void => {
+	for (const game of games.values()) {
+		if (game.quiz.ownerId === ownerId) {
+			game.dropHosts();
+		}
+	}
+};
+
 export const findPlayerByToken = (token: string): { game: Game; player: GamePlayer } | null => {
 	for (const game of games.values()) {
 		const player = [...game.players.values()].find((candidate) => candidate.token === token);

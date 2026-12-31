@@ -12,7 +12,7 @@ const STATE_COOKIE = 'oauth_state';
 const readCookie = (header: string | undefined, name: string): string | null => {
 	const entry = header?.split(';').map((part) => part.trim()).find((part) => part.startsWith(`${name}=`));
 
-	return entry ? decodeURIComponent(entry.slice(name.length + 1)) : null;
+	return entry ? entry.slice(name.length + 1) : null;
 };
 
 const callbackUrl = (provider: string): string => `${config.serverUrl}/api/auth/${provider}/callback`;
@@ -97,7 +97,9 @@ authRouter.get('/:provider', (req, res) => {
 		throw new HttpError(404, 'Unknown login provider');
 	}
 	const state = randomToken();
-	res.cookie(STATE_COOKIE, state, { httpOnly: true, sameSite: 'lax', maxAge: 10 * 60 * 1000 });
+	res.cookie(STATE_COOKIE, state, {
+		httpOnly: true, sameSite: 'lax', secure: config.serverUrl.startsWith('https:'), maxAge: 10 * 60 * 1000,
+	});
 	const params = new URLSearchParams({
 		client_id: provider.clientId,
 		redirect_uri: callbackUrl(req.params.provider),

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.8.12 - 2027-01-01
+- [feat] Social login brings you back to the page you left
+- [fix] Development site follows the configured server port
+- [fix] Players who lose their connection show as disconnected
+- [fix] Saving a new quiz twice no longer creates a duplicate
+- [fix] Survey answers no longer lower your accuracy
+- [fix] Forms that hide the score also hide it in your history
+- [fix] Out loud reports only count the questions asked
+- [fix] Sliders accept decimal bounds with a whole step
+- [fix] A connection drop no longer ends the question
+- [fix] Short Google and GitHub names work everywhere
+- [fix] Long reorder answers no longer disconnect players
+- [fix] A whole class can answer a form at once
+- [fix] Exports open with accents in Excel
+- [fix] Missing French error messages
+- [security] Game server no longer crashes on oversized messages
+- [security] Answers of a running game can't be read early
+- [security] Scores only move once the answer is revealed
+- [security] Changing your password also signs out host screens
+- [security] Stricter limits on code guessing and message floods
+- [security] Moderators can't moderate their own quizzes
+- [security] Emails are only visible to user admins
+- [security] Banned quizzes can't be duplicated
+- [security] Deleting your account also erases it from form responses
+- [security] Game connection library updated
+
 ## 0.8.11 - 2026-12-19
 - [feat] Full-screen ranking every 2 questions, set it per quiz
 - [feat] Ranking rows slide to their new place, scores count up

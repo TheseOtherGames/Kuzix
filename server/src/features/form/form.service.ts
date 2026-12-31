@@ -53,7 +53,7 @@ export const submitForm = async (uid: string, body: unknown, userId: number | nu
 	const avatar = cleanAvatar(input?.avatar);
 	// Linked to the account only when the form asks who answers: an anonymous form stays anonymous even when logged in.
 	const user = (quiz.askName || quiz.askEmail) && userId !== null ? await findUserById(userId) : null;
-	const nickname = quiz.askName ? cleanUsername(input?.nickname) : ANONYMOUS;
+	const nickname = quiz.askName ? user?.username ?? cleanUsername(input?.nickname) : ANONYMOUS;
 	const email = quiz.askEmail ? user?.email ?? cleanEmail(input?.email) : null;
 	const scored = scoreForm(quiz.questions, input?.answers);
 	await withTransaction(async (client) => {

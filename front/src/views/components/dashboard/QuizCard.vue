@@ -85,7 +85,7 @@ const emit = defineEmits<{
 				<BaseButton v-if="!quiz.source && quiz.moderation !== 'banned' && quiz.kind !== 'form'" variant="tool" @click="emit('publish')">
 					<AppIcon name="globe" />{{ quiz.isPublic ? t('dash.unpublish') : t('dash.publish') }}
 				</BaseButton>
-				<BaseButton v-if="canDuplicate" variant="tool" @click="emit('duplicate')"><AppIcon name="page" />{{ t('dash.duplicate') }}</BaseButton>
+				<BaseButton v-if="canDuplicate && quiz.moderation !== 'banned'" variant="tool" @click="emit('duplicate')"><AppIcon name="page" />{{ t('dash.duplicate') }}</BaseButton>
 				<BaseButton variant="tool" @click="emit('export')"><AppIcon name="download" />{{ t('dash.export') }}</BaseButton>
 				<BaseButton v-if="quiz.code" variant="tool" @click="emit('recode')"><AppIcon name="refresh" />{{ t('dash.newCode') }}</BaseButton>
 				<BaseButton variant="tool-danger" @click="emit('delete')"><AppIcon name="trash" />{{ t('dash.delete') }}</BaseButton>

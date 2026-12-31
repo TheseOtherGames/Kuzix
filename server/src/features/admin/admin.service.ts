@@ -102,8 +102,8 @@ export const banUser = async (actorId: number, userId: number, reason: string | 
 	}
 };
 
-export const unbanUser = async (userId: number): Promise<void> => {
-	const { rowCount } = await pool.query('UPDATE users SET banned_at = NULL, ban_reason = NULL WHERE id = $1', [userId]);
+export const unbanUser = async (userId: number, canUnbanAdmins: boolean): Promise<void> => {
+	const { rowCount } = await pool.query('UPDATE users SET banned_at = NULL, ban_reason = NULL WHERE id = $1 AND ($2 OR NOT is_admin)', [userId, canUnbanAdmins]);
 	assert(rowCount, 'Account not found', 404);
 };
 
@@ -137,6 +137,12 @@ export const listLiveGames = (): AdminLiveGame[] => {
 	}));
 };
 
+// A role holder never moderates their own quiz (they could lift their own ban, or swap it for a warning).
+export const assertCanModerate = async (actorId: number, quizId: number, isFullAdmin: boolean): Promise<void> => {
+	const { rowCount } = await pool.query('SELECT 1 FROM quizzes WHERE id = $1 AND owner_id = $2', [quizId, actorId]);
+	assert(isFullAdmin || !rowCount, 'You cannot moderate your own quiz', 403);
+};
+
 // Every warning or ban is also noted on the owner, so repeat offenders show up in their account.
 // A ban takes the quiz out of the library and ends its live game; copies already made are left alone.
 export const moderateQuiz = async (adminId: number, quizId: number, kind: Moderation, reason: string | null): Promise<void> => {
@@ -168,7 +174,8 @@ export const clearModeration = async (quizId: number): Promise<void> => {
 };
 
 // Open reports oldest first (a queue); resolved ones newest first (history).
-export const listReports = async (resolved: boolean): Promise<AdminReport[]> => {
+// Role holders don't see reports about their own quizzes: owners are never told who reported them.
+export const listReports = async (actorId: number, resolved: boolean, isFullAdmin: boolean): Promise<AdminReport[]> => {
 	const { rows } = await pool.query<AdminReport>(
 		`SELECT r.id, r.quiz_id AS "quizId", q.title AS "quizTitle", q.owner_id AS "ownerId", o.username AS owner,
 			r.reporter_id AS "reporterId", u.username AS reporter, r.reason, r.created_at AS "createdAt",
@@ -179,17 +186,21 @@ export const listReports = async (resolved: boolean): Promise<AdminReport[]> => 
 		JOIN users o ON o.id = q.owner_id
 		JOIN users u ON u.id = r.reporter_id
 		LEFT JOIN users a ON a.id = r.resolved_by
-		WHERE (r.resolved_at IS NOT NULL) = $1
+		WHERE (r.resolved_at IS NOT NULL) = $1 AND ($3 OR q.owner_id <> $2)
 		ORDER BY CASE WHEN $1 THEN r.resolved_at END DESC, r.created_at
 		LIMIT ${LIST_LIMIT}`,
-		[resolved],
+		[resolved, actorId, isFullAdmin],
 	);
 
 	return rows;
 };
 
-export const dismissReport = async (adminId: number, reportId: number): Promise<void> => {
-	const { rowCount } = await pool.query('UPDATE quiz_reports SET resolved_at = now(), resolved_by = $2 WHERE id = $1 AND resolved_at IS NULL', [reportId, adminId]);
+export const dismissReport = async (adminId: number, reportId: number, isFullAdmin: boolean): Promise<void> => {
+	const { rowCount } = await pool.query(
+		`UPDATE quiz_reports r SET resolved_at = now(), resolved_by = $2
+		FROM quizzes q WHERE r.id = $1 AND r.resolved_at IS NULL AND q.id = r.quiz_id AND ($3 OR q.owner_id <> $2)`,
+		[reportId, adminId, isFullAdmin],
+	);
 	assert(rowCount, 'Report not found', 404);
 };
 

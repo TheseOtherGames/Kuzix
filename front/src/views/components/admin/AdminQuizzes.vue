@@ -66,7 +66,7 @@ onMounted(load);
 						<td>
 							<button type="button" class="owner" :aria-label="t('admin.openUser', { name: quiz.owner })" @click="openId = quiz.ownerId">{{ quiz.owner }}</button>
 						</td>
-						<td class="code selectable">{{ quiz.code ?? '—' }}</td>
+						<td class="code selectable">{{ quiz.code ?? '–' }}</td>
 						<td class="num">{{ quiz.questions }}</td>
 						<td class="num">{{ quiz.runs }}</td>
 						<td>
@@ -77,7 +77,7 @@ onMounted(load);
 						</td>
 						<td>
 							<span v-if="quiz.moderation" class="badge bad" :data-tip="quiz.moderationReason ?? undefined">{{ t(`admin.mod.${quiz.moderation}`) }}</span>
-							<span v-else class="muted">—</span>
+							<span v-else class="muted">–</span>
 						</td>
 						<td class="muted">{{ new Date(quiz.createdAt).toLocaleDateString(locale) }}</td>
 						<td>

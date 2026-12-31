@@ -99,7 +99,7 @@ const formatDate = (value: string): string => new Date(value).toLocaleString(loc
 									<BaseButton v-if="report.moderation !== 'banned'" variant="tool-danger" @click="moderate(report, 'banned')"><AppIcon name="ban" /> {{ t('admin.mod.ban') }}</BaseButton>
 								</template>
 							</div>
-							<span v-else class="muted">{{ report.resolvedBy ?? '—' }} · {{ formatDate(report.resolvedAt!) }}</span>
+							<span v-else class="muted">{{ report.resolvedBy ?? '–' }} · {{ formatDate(report.resolvedAt!) }}</span>
 						</td>
 					</tr>
 				</tbody>

@@ -42,7 +42,7 @@ export interface TokenClaims {
 
 export const verifyToken = (token: string): TokenClaims | null => {
 	try {
-		const payload = jwt.verify(token, config.jwtSecret);
+		const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
 		if (typeof payload === 'object' && payload.sub && payload.iat) {
 			return { userId: Number(payload.sub), issuedAt: payload.iat };
 		}
@@ -62,7 +62,7 @@ export const signEmailToken = (userId: number, email: string): string => {
 
 export const readEmailToken = (token: string): { userId: number; email: string } | null => {
 	try {
-		const payload = jwt.verify(token, emailKey);
+		const payload = jwt.verify(token, emailKey, { algorithms: ['HS256'] });
 		if (typeof payload === 'object' && payload.sub && typeof payload.email === 'string') {
 			return { userId: Number(payload.sub), email: payload.email };
 		}

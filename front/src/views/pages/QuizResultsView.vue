@@ -37,7 +37,7 @@ const clearing = ref<Run | 'all' | null>(null);
 
 const title = computed(() => quiz.value?.title ?? '');
 const questions = computed(() => quiz.value?.questions ?? []);
-const maxPoints = computed(() => questions.value.reduce((sum, question) => sum + question.difficulty * POINTS_PER_DIFFICULTY, 0));
+const maxPoints = computed(() => questions.value.filter(isGraded).reduce((sum, question) => sum + question.difficulty * POINTS_PER_DIFFICULTY, 0));
 const scopedRuns = computed(() => (scope.value ? [scope.value] : runs.value));
 
 const sessionLabel = (run: Run): string => new Date(run.startedAt).toLocaleString(locale.value);
@@ -63,13 +63,15 @@ const players = computed((): PlayerRow[] => scopedRuns.value
 	.flatMap((run) => run.players)
 	.map((player) => {
 		const correct = player.answers.filter((entry) => entry.isCorrect).length;
+		const graded = gradedAskedCount(player);
 		const byQuestion = questions.value.map((_, index) => player.answers.find((entry) => entry.question === index));
 
 		return {
 			player,
 			run: runOf.get(player.id)!,
 			correct,
-			accuracy: percent(correct, gradedAskedCount(player)),
+			graded,
+			accuracy: percent(correct, graded),
 			avgTime: seconds(timeOf(player), givenOf(player).length),
 			strip: byQuestion.map((entry, index): AnswerMark => {
 				if (!entry || !isGiven(entry)) {
@@ -94,7 +96,7 @@ const overview = computed(() => {
 	const given = list.reduce((sum, row) => sum + givenOf(row.player).length, 0);
 	const slots = list.reduce((sum, row) => sum + askedCount(row.player), 0);
 	const correct = list.reduce((sum, row) => sum + row.correct, 0);
-	const gradedSlots = list.reduce((sum, row) => sum + gradedAskedCount(row.player), 0);
+	const gradedSlots = list.reduce((sum, row) => sum + row.graded, 0);
 	const timeMs = list.reduce((sum, row) => sum + timeOf(row.player), 0);
 	const avgScore = list.length ? Math.round(list.reduce((sum, row) => sum + row.player.score, 0) / list.length) : 0;
 	const best = list[0]?.player.score;

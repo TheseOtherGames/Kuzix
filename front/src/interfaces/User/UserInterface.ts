@@ -73,7 +73,8 @@ export interface PlayHistoryEntry {
 	quizTitle: string;
 	nickname: string;
 	avatar: string;
-	score: number;
+	// null = a form that hides its score.
+	score: number | null;
 	rank: number | null;
 	playersCount: number;
 	playedAt: string;

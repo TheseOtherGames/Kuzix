@@ -73,7 +73,7 @@ Draw order is base, face, hat, item.
 4. Check it on a contact sheet (every base with a hat and a face) rendered with the `run-app` Chrome:
 
 ```js
-// <scratchpad>/sheet.mjs — node sheet.mjs > sheet.svg
+// <scratchpad>/sheet.mjs: node sheet.mjs > sheet.svg
 import { readFileSync, readdirSync } from 'node:fs';
 const dir = '<repo>/front/src/shared/avatar-parts';
 const load = (folder) => readdirSync(`${dir}/${folder}`).map((file) => {

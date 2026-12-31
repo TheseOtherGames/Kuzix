@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { readBearer } from '../auth/auth.middleware';
+import { readActiveBearer } from '../auth/auth.middleware';
 import { rateLimit } from '../../core/rateLimit';
 import { getForm, submitForm } from './form.service';
 
@@ -10,6 +10,7 @@ formRouter.get('/:uid', async (req, res) => {
 	res.json(await getForm(String(req.params.uid)));
 });
 
-formRouter.post('/:uid', rateLimit(30, 60_000), async (req, res) => {
-	res.status(201).json(await submitForm(String(req.params.uid), req.body, readBearer(req)));
+// A whole class may answer at once behind one IP.
+formRouter.post('/:uid', rateLimit(120, 60_000), async (req, res) => {
+	res.status(201).json(await submitForm(String(req.params.uid), req.body, await readActiveBearer(req)));
 });

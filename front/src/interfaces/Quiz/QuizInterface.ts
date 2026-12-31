@@ -202,6 +202,8 @@ export interface Run {
 export interface PlayerAnswerDetail {
 	question: string;
 	answer: string | null;
+	// false = no right answer to compare with (or a form that hides its score).
+	graded: boolean;
 	isCorrect: boolean;
 	points: number;
 	maxPoints: number;

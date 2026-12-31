@@ -79,9 +79,10 @@ Sitemap: ${siteUrl}/sitemap.xml
 });
 
 export default defineConfig(({ mode }) => {
-	// Same FRONT_URL as the server (server/.env), so the generated links match where the app is served.
+	// Same PORT and FRONT_URL as the server (server/.env): the dev proxy reaches it and the generated links match where the app is served.
 	const env = loadEnv(mode, path.resolve(import.meta.dirname, '../server'), '');
-	const siteUrl = (env.FRONT_URL || 'http://localhost:3000').replace(/\/$/, '');
+	const serverHost = `localhost:${env.PORT || 3000}`;
+	const siteUrl = (env.FRONT_URL || `http://${serverHost}`).replace(/\/$/, '');
 
 	return {
 		root: import.meta.dirname,
@@ -96,8 +97,8 @@ export default defineConfig(({ mode }) => {
 		},
 		server: {
 			proxy: {
-				'/api': 'http://localhost:3000',
-				'/ws': { target: 'ws://localhost:3000', ws: true },
+				'/api': `http://${serverHost}`,
+				'/ws': { target: `ws://${serverHost}`, ws: true },
 			},
 		},
 	};

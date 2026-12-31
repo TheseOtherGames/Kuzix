@@ -20,7 +20,8 @@ import { uploadPendingImages } from '@/utils/Images';
 
 const route = useRoute();
 const router = useRouter();
-const quizId = route.params.id as string | undefined;
+// Follows the URL: Vue keeps this page when a new quiz moves to its edit URL after the first save.
+const quizId = computed(() => route.params.id as string | undefined);
 // New quizzes take their kind from the dashboard tab (?kind=form); an existing one keeps its own.
 const isForm = (): boolean => quiz.value.kind === 'form';
 const saving = ref(false);
@@ -107,11 +108,11 @@ const idOf = (question: QuestionDraft): number => {
 };
 
 onMounted(async () => {
-	if (!quizId) {
+	if (!quizId.value) {
 		return;
 	}
 	try {
-		const loaded = await api<Quiz>(`/quizzes/${quizId}`);
+		const loaded = await api<Quiz>(`/quizzes/${quizId.value}`);
 		nextQuestionId = 0;
 		quiz.value = {
 			kind: loaded.kind,
@@ -184,8 +185,8 @@ const save = async (confirmed = false): Promise<void> => {
 		let createdUid: string | null = null;
 		// Pictures only reach the server now, with the quiz that uses them.
 		await uploadPendingImages(quiz.value.questions);
-		if (quizId) {
-			await api(`/quizzes/${quizId}`, 'PUT', quiz.value);
+		if (quizId.value) {
+			await api(`/quizzes/${quizId.value}`, 'PUT', quiz.value);
 		} else {
 			createdUid = (await api<{ uid: string }>('/quizzes', 'POST', quiz.value)).uid;
 		}
@@ -195,7 +196,7 @@ const save = async (confirmed = false): Promise<void> => {
 			router.push(afterSave);
 		} else if (createdUid) {
 			// A new quiz moves to its edit URL so the next save updates it instead of creating another.
-			router.replace(`/quizzes/${createdUid}/edit`);
+			await router.replace(`/quizzes/${createdUid}/edit`);
 		}
 	} catch (error) {
 		afterSave = null;

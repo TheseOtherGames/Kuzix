@@ -1,15 +1,18 @@
-import { Router } from 'express';
+import { type Request, Router } from 'express';
 import { requireAuth } from '../auth/auth.middleware';
 import { assert } from '../../core/httpError';
 import { abortGame } from '../game/game.registry';
 import { closeRun, getQuiz, toPreview } from '../quiz/quiz.service';
 import { allow, requireAdmin } from './admin.middleware';
-import { banUser, clearModeration, createRole, deleteRole, dismissReport, getOverview, getUserDetail, listLiveGames, listQuizzes, listReports, listRoles, listUsers, moderateQuiz, setAdmin, setUserRole, unbanUser, updateRole } from './admin.service';
+import { assertCanModerate, banUser, clearModeration, createRole, deleteRole, dismissReport, getOverview, getUserDetail, listLiveGames, listQuizzes, listReports, listRoles, listUsers, moderateQuiz, setAdmin, setUserRole, unbanUser, updateRole } from './admin.service';
 import { cleanRoleInput } from '../user/roles';
 
 export const adminRouter = Router();
 
 adminRouter.use(requireAuth, requireAdmin);
+
+// 'roles' is never granted by a role.
+const isFullAdmin = (req: Request): boolean => req.adminAreas!.includes('roles');
 
 const searchOf = (value: unknown): string => (typeof value === 'string' ? value.trim().slice(0, 100) : '');
 
@@ -28,9 +31,10 @@ adminRouter.get('/users', allow('users'), async (req, res) => {
 	res.json(await listUsers(searchOf(req.query.q)));
 });
 
-// Read by the user popup, opened from every section (quiz owners, reporters): any admin area.
-adminRouter.get('/users/:id', async (req, res) => {
-	res.json(await getUserDetail(idOf(req.params.id)));
+// Read by the user popup, opened from these sections (quiz owners, reporters). The email stays with the users section.
+adminRouter.get('/users/:id', allow('users', 'quizzes', 'reports'), async (req, res) => {
+	const user = await getUserDetail(idOf(req.params.id));
+	res.json(req.adminAreas!.includes('users') ? user : { ...user, email: null });
 });
 
 const reasonOf = (body: { reason?: unknown } | undefined): string | null => {
@@ -41,12 +45,12 @@ const reasonOf = (body: { reason?: unknown } | undefined): string | null => {
 };
 
 adminRouter.post('/users/:id/ban', allow('users'), async (req, res) => {
-	await banUser(req.userId!, idOf(req.params.id), reasonOf(req.body), req.adminAreas!.includes('roles'));
+	await banUser(req.userId!, idOf(req.params.id), reasonOf(req.body), isFullAdmin(req));
 	res.status(204).end();
 });
 
 adminRouter.delete('/users/:id/ban', allow('users'), async (req, res) => {
-	await unbanUser(idOf(req.params.id));
+	await unbanUser(idOf(req.params.id), isFullAdmin(req));
 	res.status(204).end();
 });
 
@@ -73,7 +77,7 @@ adminRouter.post('/quizzes/:id/close', allow('quizzes', 'games'), async (req, re
 });
 
 // Any quiz, deleted ones included, with its correct answers: what a moderator needs to judge it.
-adminRouter.get('/quizzes/:id', async (req, res) => {
+adminRouter.get('/quizzes/:id', allow('users', 'quizzes', 'games', 'reports'), async (req, res) => {
 	const quiz = await getQuiz(idOf(req.params.id), true);
 	assert(quiz, 'Quiz not found', 404);
 	res.json(await toPreview(quiz, true));
@@ -82,21 +86,25 @@ adminRouter.get('/quizzes/:id', async (req, res) => {
 adminRouter.post('/quizzes/:id/moderation', allow('quizzes', 'reports'), async (req, res) => {
 	const kind = req.body?.kind;
 	assert(kind === 'warned' || kind === 'banned', 'Invalid moderation');
-	await moderateQuiz(req.userId!, idOf(req.params.id), kind, reasonOf(req.body));
+	const quizId = idOf(req.params.id);
+	await assertCanModerate(req.userId!, quizId, isFullAdmin(req));
+	await moderateQuiz(req.userId!, quizId, kind, reasonOf(req.body));
 	res.status(204).end();
 });
 
 adminRouter.delete('/quizzes/:id/moderation', allow('quizzes', 'reports'), async (req, res) => {
-	await clearModeration(idOf(req.params.id));
+	const quizId = idOf(req.params.id);
+	await assertCanModerate(req.userId!, quizId, isFullAdmin(req));
+	await clearModeration(quizId);
 	res.status(204).end();
 });
 
 adminRouter.get('/reports', allow('reports'), async (req, res) => {
-	res.json(await listReports(req.query.status === 'resolved'));
+	res.json(await listReports(req.userId!, req.query.status === 'resolved', isFullAdmin(req)));
 });
 
 adminRouter.post('/reports/:id/dismiss', allow('reports'), async (req, res) => {
-	await dismissReport(req.userId!, idOf(req.params.id));
+	await dismissReport(req.userId!, idOf(req.params.id), isFullAdmin(req));
 	res.status(204).end();
 });
 

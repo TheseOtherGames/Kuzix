@@ -1,5 +1,31 @@
 # Journal des modifications
 
+## 0.8.12 - 2027-01-01
+- [feat] La connexion Google/GitHub vous ramène à la page quittée
+- [fix] Le site de développement suit le port configuré du serveur
+- [fix] Les joueurs qui perdent la connexion apparaissent déconnectés
+- [fix] Enregistrer deux fois un nouveau quiz ne crée plus de doublon
+- [fix] Les réponses aux sondages ne baissent plus votre précision
+- [fix] Un formulaire au score masqué le masque aussi dans l'historique
+- [fix] Les bilans à voix haute ne comptent que les questions posées
+- [fix] Les curseurs acceptent des bornes décimales avec un pas entier
+- [fix] Une coupure de connexion ne termine plus la question
+- [fix] Les noms Google et GitHub courts fonctionnent partout
+- [fix] Les longues réponses à ordonner ne déconnectent plus les joueurs
+- [fix] Une classe entière peut répondre à un formulaire en même temps
+- [fix] Les exports s'ouvrent avec les accents dans Excel
+- [fix] Messages d'erreur manquants en français
+- [security] Un message trop gros ne fait plus planter le serveur de jeu
+- [security] Les réponses d'une partie en cours ne sont plus lisibles
+- [security] Les scores ne bougent qu'une fois la réponse révélée
+- [security] Changer de mot de passe déconnecte aussi les écrans d'hôte
+- [security] Limites plus strictes sur les codes devinés et le spam
+- [security] Un modérateur ne peut plus modérer ses propres quiz
+- [security] Les e-mails ne sont visibles que des admins utilisateurs
+- [security] Un quiz banni ne peut plus être dupliqué
+- [security] Supprimer son compte l'efface aussi des réponses aux formulaires
+- [security] Bibliothèque de connexion au jeu mise à jour
+
 ## 0.8.11 - 2026-12-19
 - [feat] Classement plein écran toutes les 2 questions, réglable par quiz
 - [feat] Les joueurs glissent à leur nouvelle place, les scores défilent
