@@ -20,6 +20,7 @@ import { downloadFile, slugify } from '@/utils/Download';
 import { t } from '@/i18n';
 import { toast } from '@/utils/Toast';
 import { auth } from '@/utils/Auth';
+import { useAdvice, type Tip } from '@/utils/Helper';
 import { formatLimit, limitCap } from '@/utils/Roles';
 
 const router = useRouter();
@@ -57,6 +58,50 @@ const load = async (): Promise<void> => {
 };
 
 onMounted(load);
+
+// What Kubi suggests next, most useful first.
+useAdvice(() => {
+	if (loading.value) {
+		return [];
+	}
+	const tips: Tip[] = [];
+	if (!quizzes.value.length) {
+		tips.push({ text: t('advice.dash.empty'), action: { label: t('advice.dash.openLibrary'), run: () => router.push('/library') } });
+	}
+	const open = quizzes.value.find((quiz) => quiz.isOpen && quiz.kind === 'quiz');
+	if (open) {
+		tips.push({ text: t('advice.dash.open', { title: open.title }), action: { label: t('dash.host'), run: () => router.push(`/host/${open.uid}`) } });
+	}
+	const outdated = quizzes.value.find((quiz) => quiz.source?.updateAvailable && !quiz.isOpen);
+	if (outdated) {
+		tips.push({
+			text: t('advice.dash.update', { title: outdated.title }),
+			action: {
+				label: t('dash.pull'),
+				run: () => {
+					pulling.value = outdated;
+				},
+			},
+		});
+	}
+	const unplayed = quizzes.value.find((quiz) => quiz.kind === 'quiz' && !quiz.isOpen && !quiz.runsCount && quiz.moderation !== 'banned');
+	if (unplayed) {
+		tips.push({
+			text: t('advice.dash.unplayed', { title: unplayed.title }),
+			action: {
+				label: t('advice.dash.play'),
+				run: () => {
+					opening.value = unplayed;
+				},
+			},
+		});
+	}
+	if (atQuizLimit.value) {
+		tips.push({ text: t('advice.dash.limit'), mood: 'thinking' });
+	}
+
+	return tips;
+});
 
 const run = async (action: () => Promise<void>, success?: string): Promise<void> => {
 	try {

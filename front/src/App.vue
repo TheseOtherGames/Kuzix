@@ -7,6 +7,8 @@ import { useRoute } from 'vue-router';
 import AppIcon from '@/views/components/utils/image/AppIcon.vue';
 import ChangelogModal from '@/views/components/layout/ChangelogModal.vue';
 import SeasonLayer from '@/views/components/layout/SeasonLayer.vue';
+import KuzixMascot from '@/views/components/layout/KuzixMascot.vue';
+import { decorOn } from '@/utils/Decor';
 import { CURRENT_VERSION } from '@/utils/Changelog';
 
 const route = useRoute();
@@ -82,6 +84,7 @@ const openChangelog = (): void => {
 		</div>
 	</footer>
 	<ChangelogModal :open="changelogOpen" @close="changelogOpen = false" />
+	<KuzixMascot v-if="decorOn.mascot && !$route.meta.immersive" />
 	<ToastContainer />
 </template>
 

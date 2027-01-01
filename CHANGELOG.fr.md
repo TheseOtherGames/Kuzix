@@ -1,5 +1,12 @@
 # Journal des modifications
 
+## 0.8.13 - 2027-01-01
+- [feat] Voici Kubi, un cube bleu lumineux en pixels qui vous aide
+- [feat] Kubi donne des astuces sur chaque page
+- [feat] Kubi relit votre quiz pendant que vous l'écrivez
+- [feat] Kubi repère les questions les plus dures dans vos résultats
+- [feat] Kubi peut être désactivé dans les réglages
+
 ## 0.8.12 - 2027-01-01
 - [feat] La connexion Google/GitHub vous ramène à la page quittée
 - [fix] Le site de développement suit le port configuré du serveur

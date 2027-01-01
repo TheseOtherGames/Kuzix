@@ -15,7 +15,7 @@ const kind = computed(() => kindOf(props.stat.question.type));
 </script>
 
 <template>
-	<li class="question">
+	<li :id="`question-${stat.index}`" class="question">
 		<header class="q-head">
 			<span class="q-number">{{ stat.index + 1 }}</span>
 			<strong class="q-text selectable">{{ stat.question.text }}</strong>

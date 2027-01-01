@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import { translateServerError } from '@/i18n';
+import { react } from '@/utils/Mascot';
 
 export type ToastType = 'success' | 'error' | 'info';
 
@@ -24,6 +25,11 @@ export const dismissToast = (id: number): void => {
 const push = (type: ToastType, message: string): void => {
 	const id = nextId++;
 	toasts.push({ id, type, message });
+	if (type === 'success') {
+		react('jump', 'excited');
+	} else if (type === 'error') {
+		react('shake', 'sad');
+	}
 	setTimeout(() => dismissToast(id), DURATION_MS);
 };
 

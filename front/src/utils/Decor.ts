@@ -1,7 +1,7 @@
 import { reactive, watchEffect } from 'vue';
 
 // Parts of the seasonal decoration and animations a visitor can switch off (Profile → Settings). Saved on this device.
-export type DecorPart = 'particles' | 'scenery' | 'titles' | 'ground' | 'background' | 'motion';
+export type DecorPart = 'particles' | 'scenery' | 'titles' | 'ground' | 'background' | 'motion' | 'mascot';
 
 export const DECOR_PARTS: { part: DecorPart; icon: string }[] = [
 	{ part: 'particles', icon: 'snowflake' },
@@ -10,6 +10,7 @@ export const DECOR_PARTS: { part: DecorPart; icon: string }[] = [
 	{ part: 'ground', icon: 'tree' },
 	{ part: 'background', icon: 'shape-circle' },
 	{ part: 'motion', icon: 'play' },
+	{ part: 'mascot', icon: 'logo' },
 ];
 
 const STORAGE_KEY = 'kuzix-decor-off';

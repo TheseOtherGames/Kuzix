@@ -17,6 +17,8 @@ import { kindOf, QUESTION_KINDS } from '@/utils/QuestionKinds';
 import type { MessageKey } from '@/locales/en';
 import { limitCap } from '@/utils/Roles';
 import { uploadPendingImages } from '@/utils/Images';
+import { useAdvice } from '@/utils/Helper';
+import { quizRemarks } from '@/utils/QuizAdvice';
 
 const route = useRoute();
 const router = useRouter();
@@ -133,11 +135,29 @@ onMounted(async () => {
 	}
 });
 
+const showQuestion = (question: QuestionDraft, block: ScrollLogicalPosition): void => {
+	questionsList.value?.querySelector(`[data-question="${idOf(question)}"]`)?.scrollIntoView({ behavior: 'smooth', block });
+};
+
+// Kubi proofreads the quiz as it is now, saved or not.
+useAdvice(() => quizRemarks(quiz.value).map(({ key, question }) => {
+	const ready = key === 'advice.editor.ready';
+	if (question === undefined) {
+		return { text: t(key), mood: ready ? 'excited' : 'thinking', move: ready ? 'dance' : 'jump' };
+	}
+
+	return {
+		text: t(key, { n: question + 1 }),
+		mood: 'thinking',
+		action: { label: t('advice.show'), run: () => showQuestion(quiz.value.questions[question], 'start') },
+	};
+}));
+
 const moveQuestion = async (index: number, offset: number): Promise<void> => {
 	const [question] = quiz.value.questions.splice(index, 1);
 	quiz.value.questions.splice(index + offset, 0, question);
 	await nextTick();
-	questionsList.value?.querySelector(`[data-question="${idOf(question)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	showQuestion(question, 'nearest');
 };
 
 const isFilled = (question: QuestionDraft): boolean => {

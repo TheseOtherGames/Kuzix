@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.13 - 2027-01-01
+- [feat] Meet Kubi, a glowing blue pixel cube who helps you
+- [feat] Kubi gives tips on each page
+- [feat] Kubi checks your quiz while you write it
+- [feat] Kubi spots the hardest questions in your results
+- [feat] Kubi can be turned off in the settings
+
 ## 0.8.12 - 2027-01-01
 - [feat] Social login brings you back to the page you left
 - [fix] Development site follows the configured server port

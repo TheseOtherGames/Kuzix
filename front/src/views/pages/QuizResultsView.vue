@@ -22,6 +22,7 @@ import { isGraded, kindOf } from '@/utils/QuestionKinds';
 import { downloadCsv, slugify } from '@/utils/Download';
 import { locale, t } from '@/i18n';
 import { toast } from '@/utils/Toast';
+import { useAdvice, type Tip } from '@/utils/Helper';
 
 const route = useRoute();
 const quizId = route.params.id as string;
@@ -146,6 +147,34 @@ const questionStats = computed((): QuestionStat[] => {
 			avgPoints: list.length ? Math.round(given.reduce((sum, entry) => sum + entry.points, 0) / list.length) : 0,
 		};
 	});
+});
+
+// Kubi points at the questions worth a look in the selected scope.
+useAdvice(() => {
+	const showMe = (index: number): Tip['action'] => ({
+		label: t('advice.show'),
+		run: () => document.getElementById(`question-${index}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
+	});
+	const asked = questionStats.value
+		.filter((stat) => stat.given.length + stat.skipped > 0)
+		.map((stat) => {
+			const total = stat.given.length + stat.skipped;
+
+			return { ...stat, right: stat.given.filter((entry) => entry.isCorrect).length / total, silent: stat.skipped / total };
+		});
+	const tips: Tip[] = [];
+	const [hardest] = asked.filter((stat) => gradedAt(stat.index)).sort((first, second) => first.right - second.right);
+	if (hardest && hardest.right < 1) {
+		tips.push({ text: t('advice.results.hardest', { n: hardest.index + 1, percent: Math.round(hardest.right * 100) }), mood: 'thinking', action: showMe(hardest.index) });
+	} else if (hardest) {
+		tips.push({ text: t('advice.results.perfect'), mood: 'excited', move: 'dance' });
+	}
+	const [silent] = [...asked].sort((first, second) => second.silent - first.silent);
+	if (quiz.value?.kind !== 'form' && silent && silent.silent >= 0.3) {
+		tips.push({ text: t('advice.results.skipped', { n: silent.index + 1, percent: Math.round(silent.silent * 100) }), mood: 'surprised', action: showMe(silent.index) });
+	}
+
+	return tips;
 });
 
 const sessions = computed(() => runs.value.map((run): SessionSummary => {
